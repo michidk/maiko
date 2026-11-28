@@ -36,6 +36,18 @@ Join the [Discord](https://discord.com/invite/xjCCyqbxkp) and discuss Maiko in `
 - **Finds your game itself** and shares its saves and settings with the GOG/DOSBox version: the game reads and writes them in its own folder.
 - **Optional [version 5 fixes](docs/playing.md#version-5-fixes)** from the later build 5.0 executable.
 
+## Why a recompilation and not an emulator
+
+DOSBox and other PC emulators recreate a whole 1990s computer: the processor, DOS, the timer, the sound card and, for Redguard, a 3dfx Voodoo card. Maiko does none of that. It translates the game's code into a native program once, when you build your package, and replaces the hardware with direct calls to modern systems.
+
+- **No emulation cost:** nothing is interpreted or recompiled while you play. The game runs as ordinary 64-bit code on Windows and Linux. On macOS, LLVM compiles it for both Intel and Apple Silicon.
+- **No emulated graphics card:** an emulator catches every write the game makes to the Voodoo card's registers and passes it through a software model of the chip. Maiko sends each Glide call straight to the GPU through Vulkan, Direct3D 12, Metal or OpenGL.
+- **No emulated clock:** the game takes its timing from your system, not from an emulated processor speed, so there is no cycle setting to tune.
+- **A normal app:** it uses your window, fullscreen, controllers, sound device and file system directly, with crash reports, logs and an in-game overlay.
+- **Fixable:** every change to the original code is a small patch, documented and checked against the original bytes. That is how Maiko fixes bugs, adds the version 5 fixes and supports modern displays without changing your installation.
+
+The trade-off is scope. An emulator runs thousands of games unchanged; Maiko supports one game and the recognized builds of its executable, and each patch has to be written and checked by hand. For a single game that people want to keep playing, we think that trade is worth it.
+
 ## Setup
 
 You need the **GOG release** of Redguard (or the original CD): its `RGFX.EXE` is the Glide executable Maiko is built from. The Steam release ships only the software-rendered `RG.EXE` and does not work. Maiko recognizes three builds of `RGFX.EXE` and refuses any other.
