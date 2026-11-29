@@ -1,5 +1,6 @@
 import init, { Builder, validate, web_llvm, web_bindings } from './pkg/maiko_patcher.js';
 import { runWasi, runLlasm } from './wasi.js';
+import { initializeBuilder } from './builder.js';
 
 let mainThreadReply;
 const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -53,10 +54,10 @@ self.onmessage = async ({ data }) => {
   const log = line => { if (/: warning: /.test(line)) { warnings++; return; } logs.push(line); if (logs.length > 24) logs.shift(); };
   const stage = message => self.postMessage({ kind: 'progress', message });
   try {
-    stage('Checking your executable…');
     const wasmUrl = new URL('./pkg/maiko_patcher_bg.wasm', import.meta.url);
     wasmUrl.search = new URL(import.meta.url).search;
-    await init({ module_or_path: wasmUrl });
+    await initializeBuilder(init, wasmUrl, stage);
+    stage('Checking your executable…');
     const input = new Uint8Array(data.input);
     const sourceHash = validate(input);
     stage('Downloading build tools…');

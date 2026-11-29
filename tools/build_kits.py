@@ -109,7 +109,7 @@ def browser_build(target, kit, exe, output, scratch, kit_tool):
     """Build a package from `kit` with web/worker.js under Bun, as a visitor's browser does."""
     work = scratch / f'worker-{target}'
     work.mkdir()
-    for name in ['worker.js', 'wasi.js']:
+    for name in ['worker.js', 'wasi.js', 'builder.js']:
         shutil.copyfile(ROOT / 'web' / name, work / name)
     shutil.copytree(scratch / 'pkg', work / 'pkg')
     if target in ('macos', 'web'):
