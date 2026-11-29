@@ -324,7 +324,11 @@ pub unsafe extern "C" fn rg_host_service(service: u32, frame: *mut GuestFrame) {
                 f.eax = rg_clock_milliseconds().into();
                 return;
             }
-            26 | 23 => return,
+            23 => {
+                maiko_glide::flush();
+                return;
+            }
+            26 => return,
             22 => {
                 let capacity = rg_low_size(guest_ptr::<c_void>(f.eax as u32));
                 if capacity != 0 {

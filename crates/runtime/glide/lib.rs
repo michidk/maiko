@@ -603,6 +603,11 @@ pub fn set_movie(active: bool) {
         }
     });
 }
+/// The console draws directly to the front buffer and then waits for keyboard input without
+/// swapping. Submit those writes at the input wait, so each edit reaches the display immediately.
+pub fn flush() {
+    BRIDGE.with(|bridge| bridge.borrow_mut().glide.flush());
+}
 /// # Safety
 /// The arguments for this Glide import point to mapped guest memory.
 pub unsafe fn rg_glide_service(index: u32, frame: &mut GuestFrame) -> bool {
