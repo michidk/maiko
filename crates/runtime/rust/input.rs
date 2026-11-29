@@ -91,6 +91,8 @@ struct Input {
     focused: bool,
     /// The hidden pointer is held in the window.
     grabbed: bool,
+    /// The player clicked into the window since it gained focus; until then the pointer stays free.
+    engaged: bool,
     /// Held by a pointer lock: motion comes from raw device events, not positions.
     locked: bool,
     /// Sub-unit raw motion carried to the next event.
@@ -120,6 +122,7 @@ impl Default for Input {
             known: false,
             focused: false,
             grabbed: false,
+            engaged: false,
             locked: false,
             remainder: (0.0, 0.0),
             closed: false,
@@ -357,9 +360,9 @@ impl Input {
             return;
         };
         let free = self.cursor || overlay::is_open();
-        window.set_cursor_visible(free);
+        window.set_cursor_visible(free || !self.engaged);
         // A page may lock the pointer only while handling a click; the game reads positions instead.
-        let hold = !free && self.focused && cfg!(not(target_arch = "wasm32"));
+        let hold = !free && self.focused && self.engaged && cfg!(not(target_arch = "wasm32"));
         if hold == self.grabbed {
             return;
         }
@@ -432,6 +435,7 @@ impl Input {
             }
             self.controller_keys();
         } else {
+            self.engaged = false;
             self.release_game_input();
         }
         self.sync_cursor();
@@ -467,7 +471,7 @@ impl Input {
         };
         let nx = game(x, px, pw, self.width);
         let ny = game(y, py, ph, self.height);
-        if self.known {
+        if self.known && (self.cursor || self.engaged) {
             self.dx = self.dx.wrapping_add(nx.wrapping_sub(self.x));
             self.dy = self.dy.wrapping_add(ny.wrapping_sub(self.y));
         }
@@ -477,6 +481,17 @@ impl Input {
     }
 
     fn mouse_button(&mut self, mask: u32, pressed: bool) {
+        if pressed && mask != 0 && self.focused && !self.engaged {
+            self.engaged = true;
+            self.dx = 0;
+            self.dy = 0;
+            self.known = false;
+            self.sync_cursor();
+            // In play, the click that takes the pointer is not also an attack.
+            if !self.cursor && !overlay::is_open() {
+                return;
+            }
+        }
         if !pressed {
             self.buttons &= !mask;
         } else if self.focused {
@@ -751,7 +766,7 @@ pub fn rg_mouse_service(regs: &mut [u32; 7]) -> c_int {
                 let (px, py, pw, ph) =
                     picture((size.width, size.height), (input.width, input.height));
                 // A locked pointer stays put; elsewhere the warp recenters it for mouselook.
-                if input.focused && !input.locked && !overlay::is_open() {
+                if input.focused && input.engaged && !input.locked && !overlay::is_open() {
                     let _ = window.set_cursor_position(winit::dpi::PhysicalPosition::new(
                         (px + i64::from(input.x) * pw / i64::from(input.width.max(1))) as i32,
                         (py + i64::from(input.y) * ph / i64::from(input.height.max(1))) as i32,
@@ -827,6 +842,41 @@ mod tests {
             assert_eq!(dos_scan(key), code, "{key:?}");
         }
         assert_eq!(dos_scan(KeyCode::MediaPlayPause), 0);
+    }
+
+    #[test]
+    fn clicking_engages_play_without_attacking_and_focus_loss_releases_it() {
+        let mut input = Input {
+            focused: true,
+            cursor: false,
+            dx: 20,
+            dy: 10,
+            ..Input::default()
+        };
+        assert!(!input.engaged);
+        input.mouse_button(0, true);
+        assert!(
+            !input.engaged,
+            "unsupported buttons do not take the pointer"
+        );
+        input.mouse_button(1, true);
+        assert!(input.engaged);
+        assert_eq!((input.buttons, input.dx, input.dy), (0, 0, 0));
+        input.mouse_button(1, false);
+        input.mouse_button(1, true);
+        assert_eq!(input.buttons, 1, "subsequent clicks reach the game");
+        input.focus(false);
+        assert!(!input.engaged);
+        assert_eq!(input.buttons, 0);
+        input.focus(true);
+        assert!(
+            !input.engaged,
+            "focus alone does not take the pointer again"
+        );
+        input.cursor = true;
+        input.mouse_button(1, true);
+        assert!(input.engaged);
+        assert_eq!(input.buttons, 1, "the first menu click works normally");
     }
 
     #[test]

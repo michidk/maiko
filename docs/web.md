@@ -2,7 +2,9 @@
 
 The web build runs the translated game as WebAssembly in a browser tab, with the same Rust runtime as the native builds: rustyglide draws through WebGPU, cpal plays through Web Audio and winit reads the page's keyboard and mouse. The player chooses their own game folder on the page; nothing is uploaded and nothing from the game is hosted.
 
-This is a preview. The game module is built locally with `tools/web_build.mjs`; the browser builder on the website does not offer it yet (see [Not yet done](#not-yet-done)).
+This is a preview. Choose **Browser** in the website's platform selector, choose your Redguard installation folder, then click **Build browser game**. Once the build finishes, click **Play Redguard**. Translation, compilation and linking run on your device; the server supplies only game-free tools and runtime inputs. The first build can take a few minutes. Keep the tab open until Play becomes available.
+
+The generated game is cached in this browser's private storage. Choosing the folder again reuses a build only when the executable, runtime kit, builder version and version 5 option match. Clearing site data removes the cached build and browser saves. The original installation is read-only.
 
 ## Requirements
 
@@ -11,6 +13,8 @@ This is a preview. The game module is built locally with `tools/web_build.mjs`; 
 - Your GOG copy of Redguard: the page reads the folder you choose, `RGFX.EXE`, the game data and, for music and movies, `game.gog` with `game.ins` beside the Redguard folder.
 
 ## Building
+
+For development, the command-line build below uses the same translation and runtime. It is not needed to play through the website.
 
 From the repository root, with Rust (and the `wasm32-unknown-unknown` target), Bun, Docker, `wasm-bindgen` 0.2.129 and the published Mac kit (`kits/macos.zip` from the website):
 
@@ -25,7 +29,7 @@ The build takes a few minutes and the Docker image `maiko-web-tools:13` (`platfo
 
 ## How it works
 
-**Translation.** SR's LLasm backend translates `RGFX.EXE` as for the Mac build, but in LLasm's 32-bit mode (`web_adapter` in `crates/patcher/src/llasm.rs`): a game address is a host address, which in 32-bit WebAssembly is an address in the module's memory, so no base is added. LLVM compiles the result to `wasm32` with tail calls. The module's memory is capped at 2 GiB, the game's address window.
+**Translation.** SR's LLasm backend translates `RGFX.EXE` as for the Mac build, but in LLasm's 32-bit mode (`web_adapter` in `crates/patcher/src/llasm.rs`): a game address is a host address, which in 32-bit WebAssembly is an address in the module's memory, so no base is added. LLVM compiles the result to `wasm32` with tail calls. The browser compiler uses `-O0` for the translated engine because LLVM optimization of its roughly 60,000 block functions makes the first build impractical. The Rust runtime and instruction helpers are compiled separately with optimization. The module's memory is capped at 2 GiB, the game's address window.
 
 **Waiting.** The game owns its main loop, but a page must give the browser its thread back to draw, play sound and deliver input. The page runs the game as a JSPI export; when the game swaps buffers, waits for the GPU or needs data from disk, the runtime calls an import that suspends the game until the browser has done its work (`crates/runtime/rust/os/web/mod.rs`, `web/play/host.js`). Swaps wait for the display refresh and are paced to 60 Hz as on the desktop. Host services also let the browser run when the game has not waited for 50 ms, as during loading and movies.
 
@@ -35,12 +39,19 @@ The build takes a few minutes and the Docker image `maiko-web-tools:13` (`platfo
 
 **Instruction helpers.** SR's x87 helpers take single-precision operands as a by-value union, which the WebAssembly C ABI passes through a pointer; the build compiles those nine as `<name>_indirect` and the runtime provides the original names (`crates/runtime/rust/llasm.rs`). The runtime also supplies `remquo` and `frexp`, which Rust's WebAssembly target lacks.
 
+**Website builder.** The web runtime kit contains the Rust host archive, instruction-helper objects and WASI builds of SR, LLVM and LLD. The worker links those fixed inputs with the translated game, then the Rust patcher runs `wasm-bindgen-cli-support` in memory to generate the final module and JavaScript bindings. A Blob loads the generated JavaScript on the page and imports the website's static file host. Neither the game files nor the generated module are sent to the server.
+
+`maiko-kit export-web MACOS_KIT REVISION OUTPUT.zip` builds the game-free kit. The Mac kit supplies the pinned translator and its notices. The web kit adds the checksum-pinned LLVM-box 19.1.0-build1 WASI compiler and linker, the Rust runtime archive and instruction helpers. Its export list retains the binding descriptors without exposing Rust's compile-time descriptor implementations. The release pipeline exports all four kits and the website verifies their release checksums.
+
 ## What has been verified
 
-With the GOG `RGFX.EXE` (build 1.0 reference image), in headless Chromium 156 on Linux with WebGPU on SwiftShader (a software GPU): the game reaches the main menu, starts a new game, loads the opening ship scene and responds to the keyboard; the GOG disc image is mounted for music and movies and Web Audio opens. In that environment the browser presents about five frames per second; the game itself used about 9 ms per frame in the menu. Hardware-GPU frame rates, audio playback by ear, saving and loading, the build 5.0 executable, gamepads and other browsers have not been checked.
+With the GOG `RGFX.EXE` reference build, in headless Chrome 159 on Linux with WebGPU on SwiftShader, the website builds the game from a selected installation folder, enables Play, reaches the original menus, loads an installation save and responds to arrow-key movement. The console displays typed text before Enter is pressed. Selecting the folder again reuses the cached browser build.
+
+The browser compiler's object output was also compared against the same compiler running under Wasmtime with real filesystem access. The two outputs were byte-identical. This checks the buffered WASI filesystem used during compilation.
+
+These checks use a software GPU. Hardware graphics performance, audio playback by ear, writing and reloading new saves, the alternate executable builds, gamepads and other browsers have not been checked.
 
 ## Not yet done
 
-- **Building in the browser.** The website's builder would need two more kit tools: LLVM's `llc` with the WebAssembly backend (the kit's LLVM is built for x86 and ARM only) and `wasm-bindgen` compiled for WASI. With those, the page could build the module from the player's `RGFX.EXE` and keep it in browser storage.
 - **Pointer lock.** The game's hidden-cursor mode uses positions inside the canvas; locking the pointer on a click would allow unlimited mouse look.
 - **Exporting saves**, a launcher with the game options, and fullscreen from the page.

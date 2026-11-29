@@ -5,7 +5,7 @@
 // WORKDIR holds web/worker.js and web/wasi.js unchanged, the wasm-bindgen `pkg/` of maiko-patcher
 // and, for macOS, the kit's `dlang.js`. The driver stands in for the browser only by serving the
 // kit instead of fetching it, so the build is the one a visitor's browser runs.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
@@ -38,6 +38,12 @@ const input = readFileSync(exePath);
 globalThis.onmessage({ data: { input: input.buffer.slice(input.byteOffset, input.byteOffset + input.length), target } });
 const result = await finished;
 // The worker keeps handles open after it finishes, so exit explicitly.
+if (result.kind === 'web-complete') {
+  mkdirSync(outPath, { recursive: true });
+  for (const [name, bytes] of Object.entries(result.files)) writeFileSync(`${outPath}/${name}`, bytes);
+  console.log(`game module ${result.files['maiko_bg.wasm'].length} ${sha256(result.files['maiko_bg.wasm'])}`);
+  process.exit(0);
+}
 if (result.kind === 'complete') {
   const zip = new Uint8Array(result.buffer);
   writeFileSync(outPath, zip);

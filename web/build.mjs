@@ -13,7 +13,7 @@ const metadata = JSON.parse(new TextDecoder().decode(result.stdout));
 command(['wasm-bindgen', '--target', 'web', '--out-dir', 'web/pkg', join(metadata.target_directory, 'wasm32-unknown-unknown/release/maiko_patcher.wasm')]);
 await rm('web/dist', { recursive: true, force: true });
 await mkdir('web/dist/kits', { recursive: true });
-const built = await Bun.build({ entrypoints: ['web/main.js', 'web/worker.js'], outdir: 'web/dist', target: 'browser', minify: true, external: ['./pkg/maiko_patcher.js'] });
+const built = await Bun.build({ entrypoints: ['web/main.js', 'web/worker.js'], outdir: 'web/dist', target: 'browser', minify: true, external: ['*/pkg/maiko_patcher.js', '*/play/play.js'] });
 if (!built.success) throw new AggregateError(built.logs, 'Website build failed');
 for (const name of ['index.html', 'style.css', 'favicon.svg', 'og.png', 'stros-mkai.webp']) await cp(`web/${name}`, `web/dist/${name}`);
 await Bun.write('web/dist/index.html', await injectHead(
@@ -21,6 +21,8 @@ await Bun.write('web/dist/index.html', await injectHead(
 ));
 await cp('web/pkg', 'web/dist/pkg', { recursive: true });
 await cp('web/fonts', 'web/dist/fonts', { recursive: true });
+await mkdir('web/dist/play', { recursive: true });
+for (const name of ['host.js', 'play.js']) await cp(`web/play/${name}`, `web/dist/play/${name}`);
 // Kits are release assets. The site takes the latest release's kits and checks each one
 // against that release's SHA256SUMS, so there is no pin to maintain.
 const releases = process.env.MAIKO_KIT_URL ?? 'https://github.com/michidk/maiko/releases/latest/download';
@@ -38,7 +40,7 @@ const sums = new Map(new TextDecoder().decode(await fetchAsset('SHA256SUMS')).sp
   return hash ? [[name, hash]] : [];
 }));
 const kits = {};
-for (const target of ['linux', 'windows', 'macos']) {
+for (const target of ['linux', 'windows', 'macos', 'web']) {
   const name = `maiko-runtime-kit-${target}.zip`;
   const bytes = await fetchAsset(name);
   const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
@@ -49,10 +51,19 @@ for (const target of ['linux', 'windows', 'macos']) {
 await Bun.write('web/dist/kits.json', JSON.stringify(kits, null, 2) + '\n');
 command(['cargo', 'run', '--locked', '--release', '-p', 'maiko-patcher', '--bin', 'maiko-kit', '--', 'web-tools', 'web/dist/kits/macos.zip', 'web/dist']);
 const fonts = (await readdir('web/dist/fonts')).sort();
-const assets = ['index.html', 'style.css', 'main.js', 'worker.js', 'dlang.js', 'kits.json', 'stros-mkai.webp', 'pkg/maiko_patcher_bg.wasm', ...fonts.map(name => `fonts/${name}`)];
+const assets = ['index.html', 'style.css', 'main.js', 'worker.js', 'play/play.js', 'play/host.js', 'dlang.js', 'kits.json', 'stros-mkai.webp', 'pkg/maiko_patcher_bg.wasm', ...fonts.map(name => `fonts/${name}`)];
 const hasher = new Bun.CryptoHasher('sha256');
 for (const name of assets) hasher.update(name).update('\0').update(await readFile(`web/dist/${name}`));
 const version = hasher.digest('hex').slice(0, 20);
+for (const [file, dependency] of [
+  ['worker.js', './pkg/maiko_patcher.js'],
+  ['main.js', './play/play.js'],
+  ['play/play.js', './host.js'],
+]) {
+  const source = await readFile(`web/dist/${file}`, 'utf8');
+  if (!source.includes(dependency)) throw new Error(`${file} lost its ${dependency} import`);
+  await Bun.write(`web/dist/${file}`, source.replaceAll(dependency, `${dependency}?v=${version}`));
+}
 // The version commit sets it, so it names the release whose kits the site serves.
 const release = `v${metadata.packages.find(item => item.name === 'maiko-runtime').version}`;
 const html = await readFile('web/dist/index.html', 'utf8');

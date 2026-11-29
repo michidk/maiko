@@ -2,7 +2,7 @@
 use crate::kit::Target;
 
 pub fn assembly(target: Target) -> Vec<(Vec<String>, String)> {
-    if target == Target::Macos {
+    if matches!(target, Target::Macos | Target::Web) {
         return Vec::new();
     }
     crate::link::engine(target)

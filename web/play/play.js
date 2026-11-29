@@ -22,7 +22,7 @@ export function arrange(files) {
     .sort((a, b) => a.path.length - b.path.length)[0];
   if (!executable) return null;
   const folder = executable.path.split('/').slice(0, -1).join('/');
-  return { entries, game: `/install${folder ? `/${folder}` : ''}` };
+  return { entries, executable: executable.file, game: `/install${folder ? `/${folder}` : ''}` };
 }
 
 async function storage() {
@@ -30,7 +30,7 @@ async function storage() {
   return root.getDirectoryHandle('redguard-saves', { create: true });
 }
 
-export async function start(files) {
+export async function start(files, compiled = null) {
   const arranged = arrange(files);
   if (!arranged) { status('That folder has no RGFX.EXE. Choose the Redguard folder from the GOG release or the CD.'); return; }
   if ($('choose')) $('choose').hidden = true;
@@ -57,8 +57,21 @@ export async function start(files) {
   host.listeners.exit = code => { status(`Redguard exited (status ${code}).`); };
   status('Starting the game…');
   const source = params.get('game') || './game/maiko.js';
-  const game = await import(new URL(source, location.href).href);
-  const exports = await game.default({ module_or_path: new URL(source.replace(/\.js$/, '_bg.wasm'), location.href) });
+  let moduleUrl;
+  let exports;
+  try {
+    if (compiled) {
+      // A Blob holds the locally generated bindings. Imports still use our static host module.
+      const hostUrl = new URL('./host.js', import.meta.url);
+      hostUrl.search = new URL(import.meta.url).search;
+      const js = new TextDecoder().decode(compiled['maiko.js']).replaceAll('from "maiko"', `from ${JSON.stringify(hostUrl.href)}`);
+      moduleUrl = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+    }
+    const game = await import(moduleUrl || new URL(source, location.href).href);
+    exports = await game.default({ module_or_path: compiled ? compiled['maiko_bg.wasm'] : new URL(source.replace(/\.js$/, '_bg.wasm'), location.href) });
+  } finally {
+    if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+  }
   host.attach(exports.memory, store);
   document.body.classList.add('playing');
   $('maiko').focus();

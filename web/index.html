@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="description" content="Maiko turns your own copy of The Elder Scrolls Adventures: Redguard into a native Windows or Linux program, without DOSBox. Build it in your browser; your files never leave your device.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Build Redguard from your own game files for Windows, Linux, macOS or browser play. Maiko builds locally on your device, without DOSBox or uploads.">
   <meta name="theme-color" content="#4a1a2a">
   <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://michidk.github.io/maiko/">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Maiko">
-  <meta property="og:title" content="Maiko: play Redguard natively on Windows and Linux">
-  <meta property="og:description" content="Build a native version of The Elder Scrolls Adventures: Redguard from your own game files, right in your browser. No DOSBox, nothing uploaded.">
+  <meta property="og:title" content="Maiko: Redguard on desktop and in your browser">
+  <meta property="og:description" content="Build Redguard for Windows, Linux, macOS or browser play from your own game files. No DOSBox, nothing uploaded.">
   <meta property="og:url" content="https://michidk.github.io/maiko/">
   <meta property="og:image" content="https://michidk.github.io/maiko/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Maiko: The Elder Scrolls Adventures: Redguard, native on Windows and Linux">
   <meta name="twitter:card" content="summary_large_image">
-  <title>Maiko: play Redguard natively on Windows and Linux</title>
+  <title>Maiko: Redguard on desktop and in your browser</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./main.js"></script>
 </head>
@@ -27,11 +27,11 @@
   <header><nav class="header-inner" aria-label="Main navigation"><span class="brand"><a class="wordmark" href="./">Maiko</a><a class="release" href="https://github.com/michidk/maiko/releases/latest">Latest release</a></span><a href="https://github.com/michidk/maiko">GitHub</a></nav></header>
   <main>
     <section class="introduction" aria-labelledby="title">
-      <h1 id="title">Maiko</h1><p class="lead">Play <em>The Elder Scrolls Adventures: Redguard</em> natively on Windows, Linux and macOS.</p><p class="sub">Requires your own copy of Redguard. Your executable stays on this device.</p>
+      <h1 id="title">Maiko</h1><p class="lead">Play <em>The Elder Scrolls Adventures: Redguard</em> <span id="runtime-description">natively on Windows, Linux and macOS.</span></p><p class="sub" id="intro-privacy">Requires your own copy of Redguard. Your executable stays on this device.</p>
       <ul class="facts" aria-label="What Maiko is">
-        <li><strong>Native</strong><span>Runs as a normal program on your system. No DOSBox.</span></li>
-        <li><strong>Private</strong><span>Your RGFX.EXE is turned into the game right here in your browser. Nothing is uploaded.</span></li>
-        <li><strong>Original</strong><span>The original menus, movies, music and saves, plus gamepad support.</span></li>
+        <li><strong id="runtime-label">Native</strong><span id="runtime-detail">Runs as a normal program on your system. No DOSBox.</span></li>
+        <li><strong>Private</strong><span id="privacy-detail">Your RGFX.EXE is turned into the game right here in your browser. Nothing is uploaded.</span></li>
+        <li><strong>Original</strong><span id="original-detail">The original menus, movies, music and saves, plus gamepad support.</span></li>
       </ul>
     </section>
     <section class="builder" aria-labelledby="builder-title">
@@ -42,22 +42,26 @@
         <label class="platform"><input type="radio" name="target" value="windows"><span><strong>Windows</strong><small>64-bit · Windows 10 or newer</small></span></label>
         <label class="platform"><input type="radio" name="target" value="linux"><span><strong>Linux</strong><small>64-bit · glibc 2.36+ · X11/XWayland</small></span></label>
         <label class="platform"><input type="radio" name="target" value="macos"><span><strong>macOS</strong><small>macOS 11+ · Apple Silicon / Intel</small></span></label>
+        <label class="platform"><input type="radio" name="target" value="web"><span><strong>Browser</strong><small>Preview · Chrome / Edge 137+</small></span></label>
         </div>
       </fieldset>
       <p id="detection" class="hint"></p>
       <div id="browser-build">
       <p class="step-title" id="file-title">Add your original RGFX.EXE</p>
       <p id="file-help" class="hint">It is in your Redguard installation folder. Maiko accepts the GOG and CD builds of this file and build 5.0 from the 1998 demo.</p>
-      <p class="hint"><strong>Glide version only.</strong> Maiko needs <code>RGFX.EXE</code>, the 3dfx Glide version of the game. The Steam release ships only <code>RG.EXE</code>, the software-rendered version, and does not work with Maiko.</p>
+      <p class="hint" id="glide-help"><strong>Glide version only.</strong> Maiko needs <code>RGFX.EXE</code>, the 3dfx Glide version of the game. The Steam release ships only <code>RG.EXE</code>, the software-rendered version, and does not work with Maiko.</p>
       <label id="dropzone" class="dropzone"><input type="file" id="executable" accept=".exe" aria-describedby="file-help"><span id="dz-name" class="dz-name">Choose RGFX.EXE or drop it here</span><span id="dz-detail" class="dz-detail">Only this one file is needed.</span></label>
+      <label id="folderzone" class="dropzone" hidden><input type="file" id="game-folder" webkitdirectory aria-describedby="file-help web-requirements"><span id="folder-name" class="dz-name">Choose your Redguard folder</span><span class="dz-detail">Your game files stay on this device.</span></label>
+      <p id="web-requirements" class="hint" hidden>Browser play is a preview for desktop Chrome and Edge 137 or newer. It needs WebGPU and may have visual issues. The first build takes several minutes. Saved games stay in this browser profile.</p>
+      <p id="web-support" class="hint" role="status" hidden></p>
       <div id="v5-option" class="option-group">
         <label class="option"><input type="checkbox" id="v5-fixes" aria-describedby="v5-help"><span><strong>Version 5 fixes</strong><small id="v5-help">Adds the bug fixes of the later build 5.0 executable: no rope grab while dying, no stutter when falling off a ledge, no crash on unbound object textures, voiceless dialogue lines shown as subtitles, and more. Off by default.</small></span></label>
         <p class="hint option-link"><a href="https://michidk.github.io/redguard-preservation/demo.html#executable">What version 5 changes</a></p>
       </div>
       <p id="v5-included" class="hint" hidden>This is build 5.0 from the 1998 demo. It already contains the version 5 fixes.</p>
       <p class="step-title" id="build-title">Build and download</p>
-      <div class="actions"><button id="build" disabled>Build package</button><button id="cancel" class="secondary" hidden>Cancel</button><a id="download" class="download" hidden>Download your ZIP</a></div>
-      <progress id="progress" aria-label="Building your package" hidden></progress>
+      <div class="actions"><button id="build" disabled>Build package</button><button id="play" hidden>Play Redguard</button><button id="cancel" class="secondary" hidden>Cancel</button><a id="download" class="download" hidden>Download your ZIP</a></div>
+      <progress id="progress" aria-label="Building Redguard" hidden></progress>
       <p id="status" role="status" aria-live="polite"></p>
       <div id="log-panel" hidden>
         <div class="log-bar"><span id="log-title">Build log</span><button id="copy-log" class="secondary" type="button">Copy log</button></div>
@@ -65,12 +69,16 @@
       </div>
       </div>
     </section>
+    <section id="web-instructions" class="instructions" aria-labelledby="web-next-title" hidden><h2 id="web-next-title">Playing in this browser</h2>
+      <ol><li>Choose your Redguard installation folder above. Maiko reads your game files locally.</li><li>Click <strong>Build browser game</strong>. The first build takes several minutes. Maiko keeps the compiled game in this browser so it can reuse it next time.</li><li>When the build finishes, click <strong>Play Redguard</strong> to start in this tab. Click the game to capture the mouse; press Escape to release it.</li></ol>
+      <p>Your installation stays unchanged. Saves and settings are kept separately in this browser profile on this site. Clearing site data removes them. Choose your game folder again when you return.</p>
+    </section>
     <section id="browser-instructions" class="instructions" aria-labelledby="next-title"><h2 id="next-title">Once your ZIP is ready</h2>
       <div id="windows-instructions"><ol><li>Extract the ZIP into <strong>its own folder</strong>, anywhere you can write to. Not into your game folder.</li><li>Double-click <code>maiko-launcher.exe</code>, the launcher. It looks for your game on its own, in the usual GOG folders among others. If it cannot find it, it asks once for the folder that contains <code>RGFX.EXE</code> and remembers your choice. Then it shows Redguard's original start window, drawn from your own <code>REDGUARD.EXE</code>; set fullscreen and other options under <strong>Game Options</strong>.</li><li>Click <strong>Play Redguard</strong>. The original book menu opens. Choose <strong>New Game</strong> or <strong>Continue</strong>.</li></ol></div>
       <div id="linux-instructions" hidden><ol><li>Extract the ZIP into <strong>its own folder</strong>, anywhere you can write to. Not into your game folder.</li><li>Run <code>./maiko</code>, the launcher. It looks for your game on its own; if it cannot find it, it asks for the folder that contains <code>RGFX.EXE</code> and remembers your choice. Then it shows Redguard's original start window, drawn from your own <code>REDGUARD.EXE</code>.</li><li>Click <strong>Play Redguard</strong>. The original book menu opens. Choose <strong>New Game</strong> or <strong>Continue</strong>.</li></ol></div>
       <p>Options such as fullscreen are listed in the <a href="https://github.com/michidk/maiko#command-line-options">README</a>. Prefer the terminal? Use the <a href="https://github.com/michidk/maiko/blob/main/docs/client-builder.md">Rust command-line tool</a>.</p></section>
     <section id="macos-instructions" class="instructions" aria-labelledby="mac-next-title" hidden><h2 id="mac-next-title">Once your Mac ZIP is ready</h2><ol><li>Extract the ZIP into its own folder.</li><li>Open <code>maiko</code>, the launcher, and click <strong>Play Redguard</strong>. Select your owned Redguard installation if asked. The ZIP contains the runtime; you supply the game files.</li><li>If macOS blocks the download, open Terminal and remove quarantine from the extracted folder:<pre><code>xattr -dr com.apple.quarantine "$HOME/Downloads/maiko-macos-universal"</code></pre>Adjust the path if you extracted it elsewhere, then open <code>maiko</code> again.</li></ol><p>Read the <a href="https://github.com/michidk/maiko/blob/main/platforms/macos/LAUNCH.md">Mac launch guide</a> for details.</p></section>
-    <section class="instructions storage" aria-labelledby="storage-title"><h2 id="storage-title">Saves and logs</h2>
+    <section id="native-storage" class="instructions storage" aria-labelledby="storage-title"><h2 id="storage-title">Saves and logs</h2>
       <p>Like the GOG/DOSBox version, the game keeps its saves and settings in your game folder, so both share them. Every start writes a log. When the game crashes, the launcher saves a report in the <code>crash-reports</code> folder inside the log folder. If something goes wrong, attach that report, or the newest log, to an <a href="https://github.com/michidk/maiko/issues">issue</a>.</p>
       <table><thead><tr><th scope="col">System</th><th scope="col">Logs</th></tr></thead><tbody>
         <tr><th scope="row">Windows</th><td><code>%LOCALAPPDATA%\Maiko\logs</code></td></tr>
@@ -81,6 +89,7 @@
       <iframe src="https://www.youtube-nocookie.com/embed/EP6OcLl9wWo" title="Maiko: playing Redguard without emulation on Windows, Mac and Linux" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
     </section>
   </main>
+  <canvas id="maiko" tabindex="0" aria-label="Redguard" hidden></canvas>
   <footer><p>Independent fan project. Redguard belongs to Bethesda Softworks and ZeniMax. Header map of Stros M'Kai from <a href="https://en.uesp.net/wiki/File:RG-map-Stros_M%27Kai-1024x768.png">UESP</a>.</p><p>Related projects: <a href="https://michidk.github.io/redguard-preservation/">Redguard Preservation</a> (file format and engine documentation), <a href="https://michidk.github.io/cyrus/">Cyrus</a> (a Rust rebuild of the game) and the <a href="https://michidk.github.io/cyrus/viewer/">Cyrus asset viewer</a>.</p></footer>
 </body>
 </html>

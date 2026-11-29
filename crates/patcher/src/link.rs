@@ -91,6 +91,7 @@ pub fn required(target: Target) -> Vec<String> {
             .map(|name| support(name))
             .collect(),
         Target::Macos => Vec::new(),
+        Target::Web => crate::web::linker_inputs(),
     }
 }
 
@@ -168,8 +169,8 @@ pub fn command(target: Target) -> Result<(Vec<String>, String)> {
             args.push("--end-group".into());
             args.extend(LINUX_SYSTEM.iter().map(|name| support(name)));
         }
-        Target::Macos => {
-            return Err("Mac packages link per architecture; see macos::compilation".into());
+        Target::Macos | Target::Web => {
+            return Err("LLVM targets use their own compilation commands".into());
         }
     }
     Ok((args, output))

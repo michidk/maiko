@@ -18,6 +18,8 @@ mod macos_export;
 mod macos_tools;
 #[path = "maiko-kit/tools.rs"]
 mod tools;
+#[path = "maiko-kit/web_export.rs"]
+mod web_export;
 const SR: &str = "ac690ddf3010bc3d2c875cb1b5e8da4f53a8d5b3";
 /// Parallel build jobs: MAIKO_JOBS, or 2 so a shared machine stays responsive.
 fn jobs() -> String {
@@ -33,16 +35,36 @@ fn run(command: &mut Command) -> Result<Vec<u8>> {
     eprintln!("Running {command:?}");
     let result = command.stderr(Stdio::inherit()).output()?;
     if !result.status.success() {
+        eprint!("{}", String::from_utf8_lossy(&result.stdout));
         return Err(format!("Command failed: {command:?}: {}", result.status).into());
     }
     Ok(result.stdout)
 }
 fn download(url: &str, path: &Path, expected: &str) -> Result<()> {
     if !path.exists() {
+        let temporary = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
         run(Command::new("curl")
-            .args(["--fail", "--location", "--retry", "2", "--output"])
-            .arg(path)
+            .args([
+                "--fail",
+                "--location",
+                "--retry",
+                "2",
+                "--connect-timeout",
+                "20",
+                "--max-time",
+                "300",
+                "--speed-limit",
+                "1024",
+                "--speed-time",
+                "30",
+                "--output",
+            ])
+            .arg(temporary.path())
             .arg(url))?;
+        if hash(&fs::read(temporary.path())?) != expected {
+            return Err(format!("Checksum mismatch: {}", path.display()).into());
+        }
+        temporary.persist(path)?;
     }
     if hash(&fs::read(path)?) != expected {
         return Err(format!("Checksum mismatch: {}", path.display()).into());
@@ -147,8 +169,8 @@ fn export(
     revision: &str,
     output: &Path,
 ) -> Result<()> {
-    if target == Target::Macos {
-        return Err("Use export-macos for the Mac kit".into());
+    if matches!(target, Target::Macos | Target::Web) {
+        return Err("Use export-macos or export-web for LLVM runtime kits".into());
     }
     if output.exists() {
         return Err("Output already exists".into());
@@ -255,8 +277,8 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn web_tools(kit: &Path, output: &Path) -> Result<()> {
-    let kit = Kit::load(&read_limited(kit, MAX_KIT_FILE)?, Target::Macos)?;
+fn web_tools(kit: &Path, output: &Path, target: Target) -> Result<()> {
+    let kit = Kit::load(&read_limited(kit, MAX_KIT_FILE)?, target)?;
     fs::create_dir_all(output)?;
     write_new(
         &output.join("dlang.js"),
@@ -271,9 +293,11 @@ fn main() -> Result<()> {
     match args.get(1).map(String::as_str) {
         Some("tools") if args.len() == 2 => tools::build(),
         Some("tools-macos") if args.len() == 2 => macos_tools::build(),
-        Some("web-tools") if args.len() == 4 => web_tools(Path::new(&args[2]), Path::new(&args[3])),
+        Some("tools-web-helpers") if args.len() == 2 => web_export::helpers().map(|_| ()),
+        Some("web-tools") if matches!(args.len(), 4 | 5) => web_tools(Path::new(&args[2]), Path::new(&args[3]), Target::parse(args.get(4).map(String::as_str).unwrap_or("macos"))?),
         Some("export-macos") if args.len() == 6 => macos_export::export(Path::new(&args[2]), Path::new(&args[3]), &args[4], Path::new(&args[5])),
+        Some("export-web") if args.len() == 5 => web_export::export(Path::new(&args[2]), &args[3], Path::new(&args[4])),
         Some("export") if args.len() == 7 => export(Target::parse(&args[2])?, Path::new(&args[3]), Path::new(&args[4]), &args[5], Path::new(&args[6])),
-        _ => Err("Usage: maiko-kit tools | tools-macos | web-tools MACOS_KIT DIST_DIRECTORY | export linux|windows LINK_INPUTS CURATED_RUNTIME REVISION OUTPUT.zip | export-macos CHECKED_BUILD CURATED_RUNTIME REVISION OUTPUT.zip".into()),
+        _ => Err("Usage: maiko-kit tools | tools-macos | tools-web-helpers | web-tools KIT DIST_DIRECTORY [macos|web] | export linux|windows LINK_INPUTS CURATED_RUNTIME REVISION OUTPUT.zip | export-macos CHECKED_BUILD CURATED_RUNTIME REVISION OUTPUT.zip | export-web MACOS_KIT REVISION OUTPUT.zip".into()),
     }
 }

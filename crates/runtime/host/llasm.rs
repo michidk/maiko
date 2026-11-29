@@ -153,7 +153,7 @@ pub extern "C" fn X86_OutPortProcedure(port: u16, size: u32, value: u32) {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn X86_ReadFsDword(address: u32) -> ! {
+pub extern "C" fn X86_ReadFsDword(address: u32) -> u32 {
     rg_log!("BLOCKED untranslated FS read address={address:08x}");
     std::process::abort()
 }
@@ -165,7 +165,7 @@ pub extern "C" fn X86_WriteFsDword(address: u32, value: u32) -> ! {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn X86_ReadMemProcedure(address: u32, size: u32) -> ! {
+pub extern "C" fn X86_ReadMemProcedure(address: u32, size: u32) -> u32 {
     rg_log!("BLOCKED untranslated DOS memory read address={address:08x} size={size}");
     std::process::abort()
 }

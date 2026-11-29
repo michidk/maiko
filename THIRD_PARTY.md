@@ -7,6 +7,7 @@ Maiko's own source is MIT licensed (see LICENSE). Upstream components retain the
 | M-HT/SR | https://github.com/M-HT/SR/tree/ac690ddf3010bc3d2c875cb1b5e8da4f53a8d5b3 | MIT; build tool and runtime support |
 | browser-d / DMD | https://github.com/live-codes/browser-d/tree/6a9b3a8e83c6c79248a7f7957c07280009f250fe | MIT driver; DMD, druntime and Phobos BSL-1.0; browser LLasm compiler |
 | LLVM / LLD 19.1.0 | https://github.com/llvm/llvm-project/tree/llvmorg-19.1.0 | Apache-2.0 WITH LLVM-exception; browser optimizer, code generators and Mach-O linker |
+| LLVM-box 19.1.0-build1 | https://github.com/breeze833/clang-wasi/releases/tag/v19.1.0-build1 | Apache-2.0 WITH LLVM-exception; checksum-pinned WASI Clang and WebAssembly linker for browser play |
 | WASI SDK 29 / wasi-libc | https://github.com/WebAssembly/wasi-sdk/tree/wasi-sdk-29 | Apache-2.0 WITH LLVM-exception, Apache-2.0, MIT and upstream notices; browser compiler support |
 | LLVM WASI compatibility changes | https://github.com/breeze833/clang-wasi/tree/b284fc9fb092f7ffec71a17163b8c585a4763548 | Apache-2.0; documented LLVM-only patch in `patches/llvm-wasi.patch` |
 | rustyglide 0.1.0 | https://github.com/michidk/rustyglide | MIT OR Apache-2.0; statically linked renderer |

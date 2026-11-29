@@ -1,7 +1,44 @@
-import init, { Builder, validate } from './pkg/maiko_patcher.js';
+import init, { Builder, validate, web_llvm, web_bindings } from './pkg/maiko_patcher.js';
 import { runWasi, runLlasm } from './wasi.js';
 
 let mainThreadReply;
+const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
+async function cachedBuild(key) {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const directory = await root.getDirectoryHandle('maiko-browser-build');
+    const manifest = await (await directory.getFileHandle('build.json')).getFile();
+    const metadata = JSON.parse(await manifest.text());
+    if (metadata.key !== key) return null;
+    const files = {};
+    for (const name of ['maiko.js', 'maiko_bg.wasm']) {
+      const file = await (await directory.getFileHandle(name)).getFile();
+      if (file.size > 64 * 1024 * 1024) return null;
+      files[name] = new Uint8Array(await file.arrayBuffer());
+      if (await digest(files[name]) !== metadata.hashes[name]) return null;
+    }
+    return files;
+  } catch { return null; }
+}
+async function cacheBuild(key, files) {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const directory = await root.getDirectoryHandle('maiko-browser-build', { create: true });
+    const hashes = {};
+    for (const [name, bytes] of Object.entries(files)) {
+      const writer = await (await directory.getFileHandle(name, { create: true })).createWritable();
+      try { await writer.write(bytes); await writer.close(); }
+      catch (error) { await writer.abort().catch(() => {}); throw error; }
+      hashes[name] = await digest(bytes);
+    }
+    const writer = await (await directory.getFileHandle('build.json', { create: true })).createWritable();
+    await writer.write(JSON.stringify({ key, hashes }));
+    await writer.close();
+  } catch { /* Storage can be full or unavailable; the in-memory build still runs. */ }
+}
+function completeWeb(files) {
+  self.postMessage({ kind: 'web-complete', files }, Object.values(files).map(bytes => bytes.buffer));
+}
 const compileOnMainThread = (source, input, dmd) => new Promise(resolve => {
   mainThreadReply = resolve;
   self.postMessage({ kind: 'llasm', source, input, dmd }, [input.buffer, dmd.buffer]);
@@ -21,23 +58,50 @@ self.onmessage = async ({ data }) => {
     wasmUrl.search = new URL(import.meta.url).search;
     await init({ module_or_path: wasmUrl });
     const input = new Uint8Array(data.input);
-    validate(input);
+    const sourceHash = validate(input);
     stage('Downloading build tools…');
     const index = await fetch('./kits.json', { cache: 'no-cache' });
     if (!index.ok) throw new Error('The runtime index is unavailable. Try again later.');
     const kits = await index.json();
     const kit = kits[data.target];
     if (!kit || typeof kit.sha256 !== 'string') throw new Error('This platform does not have a published runtime kit yet.');
+    const cacheKey = `${sourceHash}:${kit.sha256}:${Boolean(data.v5Fixes)}:${new URL(import.meta.url).search}:1`;
+    if (data.target === 'web') {
+      const cached = await cachedBuild(cacheKey);
+      if (cached) { stage('Using your saved browser build…'); completeWeb(cached); return; }
+    }
     const response = await fetch(`./kits/${data.target}.zip`, { cache: 'no-cache' });
     if (!response.ok) throw new Error('The runtime download failed. Check your connection and try again.');
     const bytes = await response.arrayBuffer();
-    const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
-    if (digest !== kit.sha256) throw new Error('The runtime download failed its checksum check. Reload the page and try again.');
+    if (await digest(bytes) !== kit.sha256) throw new Error('The runtime download failed its checksum check. Reload the page and try again.');
     builder = new Builder(input, new Uint8Array(bytes), data.target, Boolean(data.v5Fixes));
     stage('Building game engine…');
     let files = builder.prepare();
     let executable;
-    if (data.target === 'macos') {
+    if (data.target === 'web') {
+      const sr = await WebAssembly.compile(builder.tool('sr-llasm'));
+      const outputs = ['rgfx.llasm', ...Array.from({ length: 7 }, (_, index) => ['code', 'data'].map(kind => `seg${String(index + 1).padStart(2, '0')}_${kind}.llinc`)).flat()];
+      files = await runWasi(sr, ['sr', 'RGFX.EXE', 'rgfx.llasm'], files, outputs, log);
+      files = builder.finish(files);
+      stage('Translating the game for your browser…');
+      let ir = await runLlasm(builder, files, compileOnMainThread);
+      files = { 'game.ll': web_llvm(ir) };
+      ir = null;
+      stage('Loading the browser compiler…');
+      const compiler = await WebAssembly.compile(builder.tool('llvm'));
+      for (const [tool, args, output] of builder.compilation('wasm32')) {
+        stage(`${output === 'game.o' ? 'Compiling' : 'Linking'} the browser game…`);
+        if (output === 'maiko.wasm') Object.assign(files, builder.linker_files('wasm32'));
+        const result = await runWasi(compiler, args, files, [output], log);
+        if (!result[output]?.length) throw new Error(`${tool} did not produce ${output}.`);
+        files = { [output]: result[output] };
+      }
+      stage('Preparing the game to run on this page…');
+      const bindings = web_bindings(files['maiko.wasm']);
+      await cacheBuild(cacheKey, bindings);
+      completeWeb(bindings);
+      return;
+    } else if (data.target === 'macos') {
       const sr = await WebAssembly.compile(builder.tool('sr-llasm'));
       const outputs = ['rgfx.llasm', ...Array.from({ length: 7 }, (_, index) => ['code', 'data'].map(kind => `seg${String(index + 1).padStart(2, '0')}_${kind}.llinc`)).flat()];
       files = await runWasi(sr, ['sr', 'RGFX.EXE', 'rgfx.llasm'], files, outputs, log);

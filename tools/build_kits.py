@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Linux, Windows and macOS runtime kits. No game file is needed.
+"""Build the Linux, Windows, macOS and browser runtime kits. No game file is needed.
 
 Each kit holds the compilers (SR, NASM, LLVM for macOS, LLD), game-free link inputs (start
 files, system libraries and the Rust host) and the packaged runtime.
@@ -25,7 +25,7 @@ from pathlib import Path
 from .toolchain import ROOT
 
 MACOS_TARGETS = ['aarch64-unknown-linux-gnu', 'aarch64-apple-darwin', 'x86_64-apple-darwin', 'wasm32-unknown-unknown']
-TARGETS = ['linux', 'windows', 'macos']
+TARGETS = ['linux', 'windows', 'macos', 'web']
 MACOS_TOOLCHAIN = ROOT / '.cache/client-macos-toolchain'
 # Release assets are named by platform so a tag explains what it holds.
 ASSET = 'maiko-runtime-kit-{}.zip'
@@ -112,8 +112,8 @@ def browser_build(target, kit, exe, output, scratch, kit_tool):
     for name in ['worker.js', 'wasi.js']:
         shutil.copyfile(ROOT / 'web' / name, work / name)
     shutil.copytree(scratch / 'pkg', work / 'pkg')
-    if target == 'macos':
-        sh([kit_tool, 'web-tools', kit, work])
+    if target in ('macos', 'web'):
+        sh([kit_tool, 'web-tools', kit, work, target])
     sh(['bun', ROOT / 'tools/browser_build.mjs', work, target, kit, exe, output])
 
 
@@ -168,14 +168,15 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for job in [pool.submit(kit, 'windows'), pool.submit(kit, 'linux'), pool.submit(macos)]:
             job.result()
+    sh([kit_tool, 'export-web', args.output / ASSET.format('macos'), revision, args.output / ASSET.format('web')])
     if args.exe:
         sh(['cargo', 'build', '--locked', '--release', '-p', 'maiko-patcher', '--lib', '--target', 'wasm32-unknown-unknown'])
         sh(['wasm-bindgen', '--target', 'web', '--out-dir', scratch / 'pkg',
             target_dir / 'wasm32-unknown-unknown/release/maiko_patcher.wasm'])
         for target in TARGETS:
             kit = args.output / ASSET.format(target)
-            browser_build(target, kit, args.exe, scratch / f'browser-{target}.zip', scratch, kit_tool)
-            if target != 'macos':
+            browser_build(target, kit, args.exe, scratch / (f'browser-{target}' if target == 'web' else f'browser-{target}.zip'), scratch, kit_tool)
+            if target not in ('macos', 'web'):
                 sh([patcher, 'build', '--input', args.exe, '--target', target, '--kit', kit,
                     '--wasmtime', args.wasmtime, '--output', scratch / f'cli-{target}.zip'])
     shutil.rmtree(scratch, ignore_errors=True)

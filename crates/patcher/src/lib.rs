@@ -12,6 +12,7 @@ pub mod native;
 pub mod prepare;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod web;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod macos_package;

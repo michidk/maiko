@@ -43,7 +43,7 @@ jobs:
           done
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
   kits:
-    # Builds all three runtime kits. No game file is involved; the compiler toolchain is cached.
+    # Builds all four runtime kits. No game file is involved; the compiler toolchain is cached.
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -70,7 +70,8 @@ jobs:
             .cache/client-macos-toolchain/*.js
             .cache/client-macos-toolchain/*LICENSE*.txt
             .cache/client-macos-toolchain/llasm-support
-          key: wasm-compilers-${{ hashFiles('crates/patcher/src/bin/maiko-kit/tools.rs', 'crates/patcher/src/bin/maiko-kit/macos_tools.rs', 'patches/sr-*.patch', 'patches/llvm-*.patch') }}
+            .cache/llvm-box-19.1.0.wasm
+          key: wasm-compilers-${{ hashFiles('crates/patcher/src/bin/maiko-kit/tools.rs', 'crates/patcher/src/bin/maiko-kit/macos_tools.rs', 'crates/patcher/src/bin/maiko-kit/web_export.rs', 'patches/sr-*.patch', 'patches/llvm-*.patch') }}
       - name: Build, export and check the runtime kits
         env:
           MAIKO_JOBS: '4'
@@ -158,7 +159,7 @@ jobs:
         run: |
           mkdir browser
           tar -xzf release/maiko-browser.tar.gz -C browser
-          for target in linux windows macos; do cp "browser/kits/$target.zip" "release/maiko-runtime-kit-$target.zip"; done
+          for target in linux windows macos web; do cp "browser/kits/$target.zip" "release/maiko-runtime-kit-$target.zip"; done
           cp LICENSE release/LICENSE
           cp docs/client-builder.md release/README.md
           cd release

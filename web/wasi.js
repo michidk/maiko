@@ -1,4 +1,24 @@
-import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory, Directory } from '@bjorn3/browser_wasi_shim';
+import { WASI, File, OpenFile, ConsoleStdout, PreopenDirectory, Directory, wasi } from '@bjorn3/browser_wasi_shim';
+
+// Clang's libc checks the preopen's rights before opening an output file. The shim
+// reports zero rights by default, even for its writable in-memory filesystem.
+export class CompilerDirectory extends PreopenDirectory {
+  path_open(...args) {
+    const result = super.path_open(...args);
+    if (result.fd_obj instanceof OpenFile && !(result.fd_obj instanceof BufferedOpenFile)) {
+      const original = result.fd_obj;
+      result.fd_obj = new BufferedOpenFile(original.file);
+      result.fd_obj.file_pos = original.file_pos;
+    }
+    return result;
+  }
+  fd_fdstat_get() {
+    const result = super.fd_fdstat_get();
+    result.fdstat.fs_rights_base = BigInt(wasi.RIGHTS_PATH_OPEN | wasi.RIGHTS_PATH_CREATE_FILE | wasi.RIGHTS_PATH_FILESTAT_GET);
+    result.fdstat.fs_rights_inherited = BigInt(wasi.RIGHTS_FD_READ | wasi.RIGHTS_FD_WRITE | wasi.RIGHTS_FD_SEEK | wasi.RIGHTS_FD_TELL | wasi.RIGHTS_FD_FILESTAT_GET | wasi.RIGHTS_FD_FILESTAT_SET_SIZE);
+    return result;
+  }
+}
 
 // SR and NASM write incrementally. The shim's default files copy all existing
 // bytes on each append. Doubling capacity keeps writes linear in output size.
@@ -26,6 +46,9 @@ export class BufferedFile extends File {
     return result;
   }
 }
+// Clang creates temporary output names that the caller cannot prepopulate.
+// Keep their inode identity for rename and share the buffer across open handles.
+const temporaryBuffers = new WeakMap();
 class BufferedOpenFile extends OpenFile {
   fd_write(data) {
     const result = this.fd_pwrite(data, this.file_pos);
@@ -33,7 +56,17 @@ class BufferedOpenFile extends OpenFile {
     return result;
   }
   fd_pwrite(data, offset) {
-    this.file.write(data, Number(offset));
+    if (this.file instanceof BufferedFile) {
+      this.file.write(data, Number(offset));
+    } else {
+      let state = temporaryBuffers.get(this.file);
+      if (!state || state.view !== this.file.data) {
+        state = { file: new BufferedFile(this.file.data), view: this.file.data };
+        temporaryBuffers.set(this.file, state);
+      }
+      state.file.write(data, Number(offset));
+      this.file.data = state.view = state.file.data;
+    }
     return { ret: 0, nwritten: data.length };
   }
 }
@@ -51,7 +84,7 @@ export async function runWasi(module, args, files, outputs, log = () => {}) {
     directory.set(basename, new BufferedFile(bytes));
   }
   for (const name of outputs) if (!contents.has(name)) contents.set(name, new BufferedFile([]));
-  const root = new PreopenDirectory('.', contents);
+  const root = new CompilerDirectory('.', contents);
   const wasi = new WASI(args, [], [
     new OpenFile(new File([])), ConsoleStdout.lineBuffered(log), ConsoleStdout.lineBuffered(log), root,
   ], { debug: false });
