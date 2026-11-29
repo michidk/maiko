@@ -8,7 +8,12 @@ pub extern "C" fn rg_host_setup() {
 /// Run registered CRT cleanup callbacks on every host.
 pub fn exit_cleanly(code: i32) -> ! {
     crate::logging::exit("crt-cleanup", code);
-    unsafe { libc::exit(code) }
+    #[cfg(target_arch = "wasm32")]
+    os::exit(code as u32);
+    #[cfg(not(target_arch = "wasm32"))]
+    unsafe {
+        libc::exit(code)
+    }
 }
 pub fn rg_host_exit(code: u32) {
     crate::logging::exit("host-termination", code as i32);

@@ -13,13 +13,17 @@ use std::collections::VecDeque;
 use std::ffi::{c_int, c_void};
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
+#[cfg(not(target_arch = "wasm32"))]
 use winit::platform::pump_events::{EventLoopExtPumpEvents, PumpStatus};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
+#[cfg(not(target_arch = "wasm32"))]
+use winit::window::Fullscreen;
+use winit::window::{CursorGrabMode, Window, WindowId};
 
 /// Collects window events and raw pointer motion while the loop is pumped.
 #[derive(Default)]
@@ -43,7 +47,36 @@ impl ApplicationHandler for Pending {
     }
 }
 
+/// The browser runs winit's event loop from its own callbacks while the game waits for a frame;
+/// they queue events here for the game's next pump.
+#[cfg(target_arch = "wasm32")]
+mod page {
+    use super::*;
+    use std::rc::Rc;
+    thread_local! { pub(super) static QUEUE: Rc<RefCell<Pending>> = Rc::default(); }
+    pub(super) struct Forward(pub(super) Rc<RefCell<Pending>>);
+    impl ApplicationHandler for Forward {
+        fn resumed(&mut self, _: &ActiveEventLoop) {}
+        fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+            self.0.borrow_mut().window_event(event_loop, id, event);
+        }
+        fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
+            self.0.borrow_mut().device_event(event_loop, id, event);
+        }
+    }
+    /// The page's `<canvas id="maiko">`.
+    pub(super) fn canvas() -> Option<web_sys::HtmlCanvasElement> {
+        use wasm_bindgen::JsCast;
+        web_sys::window()?
+            .document()?
+            .get_element_by_id("maiko")?
+            .dyn_into()
+            .ok()
+    }
+}
+
 struct Input {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     events: Option<EventLoop<()>>,
     window: Option<Arc<Window>>,
     width: u32,
@@ -251,26 +284,49 @@ impl Input {
         self.height = height;
         if self.window.is_none() {
             let events = EventLoop::new().map_err(|e| e.to_string())?;
-            let (fullscreen, size) = *DISPLAY.locked();
-            let (w, h) = size.unwrap_or((width, height));
-            let mut attributes = Window::default_attributes()
-                .with_title(concat!(
-                    "The Elder Scrolls Adventures: Redguard (Maiko v",
-                    env!("CARGO_PKG_VERSION"),
-                    ")"
-                ))
-                .with_inner_size(winit::dpi::LogicalSize::new(w, h));
-            if fullscreen {
-                attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None)));
-            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let attributes = {
+                let (fullscreen, size) = *DISPLAY.locked();
+                let (w, h) = size.unwrap_or((width, height));
+                let attributes = Window::default_attributes()
+                    .with_title(concat!(
+                        "The Elder Scrolls Adventures: Redguard (Maiko v",
+                        env!("CARGO_PKG_VERSION"),
+                        ")"
+                    ))
+                    .with_inner_size(winit::dpi::LogicalSize::new(w, h));
+                if fullscreen {
+                    attributes.with_fullscreen(Some(Fullscreen::Borderless(None)))
+                } else {
+                    attributes
+                }
+            };
+            // The page's canvas, sized by the page; winit follows it.
+            #[cfg(target_arch = "wasm32")]
+            let attributes = {
+                use winit::platform::web::WindowAttributesExtWebSys;
+                Window::default_attributes()
+                    .with_canvas(Some(page::canvas().ok_or("the page has no game canvas")?))
+                    .with_prevent_default(true)
+                    .with_focusable(true)
+            };
             // The game pumps its own loop, so the window is made outside a winit callback.
             #[allow(deprecated)]
             let window = events
                 .create_window(attributes)
                 .map_err(|e| e.to_string())?;
             self.window = Some(Arc::new(window));
-            self.events = Some(events);
-        } else if *DISPLAY.locked() == (false, None)
+            #[cfg(target_arch = "wasm32")]
+            {
+                use winit::platform::web::EventLoopExtWebSys;
+                events.spawn_app(page::Forward(page::QUEUE.with(Clone::clone)));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.events = Some(events);
+            }
+        } else if cfg!(not(target_arch = "wasm32"))
+            && *DISPLAY.locked() == (false, None)
             && let Some(window) = &self.window
         {
             let _ = window.request_inner_size(winit::dpi::LogicalSize::new(width, height));
@@ -302,7 +358,8 @@ impl Input {
         };
         let free = self.cursor || overlay::is_open();
         window.set_cursor_visible(free);
-        let hold = !free && self.focused;
+        // A page may lock the pointer only while handling a click; the game reads positions instead.
+        let hold = !free && self.focused && cfg!(not(target_arch = "wasm32"));
         if hold == self.grabbed {
             return;
         }
@@ -440,12 +497,16 @@ impl Input {
         if self.controllers.as_mut().is_some_and(Controllers::poll) {
             self.controller_keys();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let mut pending = Pending::default();
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(events) = &mut self.events
             && let PumpStatus::Exit(_) = events.pump_app_events(Some(Duration::ZERO), &mut pending)
         {
             self.closed = true;
         }
+        #[cfg(target_arch = "wasm32")]
+        let pending = page::QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()));
         let scale = self.window.as_ref().map_or(1.0, |w| w.scale_factor());
         if let Some(size) = self.window.as_ref().map(|w| w.inner_size())
             && !overlay::is_open()

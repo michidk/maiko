@@ -224,9 +224,87 @@ pub fn finish(mut files: Files, build: Build) -> Result<Files> {
     Ok(files)
 }
 
+/// The browser LLasm adapter's command line (`patches/sr-llasm-browser.patch`): 64-bit pointers
+/// relative to a base, for the Mac backend.
+const OFFSET_COMMAND: &str =
+    r#"llasm_main(["llasm", "-m64", "-inline-idiv", "-pic", "-ptrofs", "-O", "test.llasm"])"#;
+/// The web backend's: LLasm's own 32-bit mode, in which a game address is the host address. In
+/// 32-bit WebAssembly that is an address in the module's memory, so no base is added.
+const WEB_COMMAND: &str = r#"llasm_main(["llasm", "-inline-idiv", "-O", "test.llasm"])"#;
+
+/// The browser LLasm adapter source (`llasm.d` from a kit) with the web backend's command line.
+pub fn web_adapter(source: &str) -> Result<String> {
+    if source.matches(OFFSET_COMMAND).count() != 1 {
+        return Err("LLasm adapter command line changed".into());
+    }
+    Ok(source.replace(OFFSET_COMMAND, WEB_COMMAND))
+}
+
+/// [`finish`] for the web backend, which has no clock thread.
+pub fn finish_web(files: Files, build: Build) -> Result<Files> {
+    let mut files = finish(files, build)?;
+    // Original: the 27 reads of the BIOS tick count load its address (0x46c, relocated to
+    // rg_bios_ticks by `finish`) and read the count, some of them in loops that wait for the next tick.
+    // Replacement: call rg_bios_refresh at the start of each of these instructions, before the
+    // address is loaded or a temporary is set. Effect: the count is current at every read and the
+    // host may let the browser run while the game waits. Why: a browser page has one thread, so no
+    // clock thread can advance the count while the game polls it. Evidence: the loop at 0xABC14
+    // compares the count with a saved value and never calls the host; without the call the page
+    // never draws again.
+    let hook = Regex::new(r"(?m)^(;mov (?:dword \[ebp-0x[0-9a-f]+\]|eax|esi|edi), 0x46c\n)((?:add tmpadr, ebp, -[0-9]+\n)?mov (?:eax|esi|edi|tmp\d), rg_bios_ticks)$").map_err(|e| e.to_string())?;
+    let mut hooks = 0;
+    for (name, bytes) in &mut files {
+        if !name.starts_with("seg") || !name.ends_with("_code.llinc") {
+            continue;
+        }
+        let code = std::str::from_utf8(bytes).map_err(|_| "Invalid LLasm code encoding")?;
+        hooks += hook.find_iter(code).count();
+        *bytes = hook
+            .replace_all(code, "${1}call rg_bios_refresh\n${2}")
+            .into_owned()
+            .into_bytes();
+    }
+    if hooks != 27 {
+        return Err(format!(
+            "LLasm BIOS clock refresh inventory changed: {hooks}"
+        ));
+    }
+    files
+        .get_mut("extern.llinc")
+        .ok_or("Missing LLasm externals")?
+        .extend_from_slice(b"funcv rg_bios_refresh\n");
+    Ok(files)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_backend_refreshes_the_clock_before_each_read() {
+        let files = finish_web(translated(27), Build::Reference).unwrap();
+        let code = text(&files, "seg01_code.llinc").unwrap();
+        assert_eq!(
+            code.matches(";mov eax, 0x46c\ncall rg_bios_refresh\nmov eax, rg_bios_ticks\n")
+                .count(),
+            27
+        );
+        assert!(
+            text(&files, "extern.llinc")
+                .unwrap()
+                .ends_with("funcv rg_bios_refresh\n")
+        );
+        assert!(finish_web(translated(26), Build::Reference).is_err());
+    }
+
+    #[test]
+    fn web_adapter_uses_32_bit_addresses() {
+        let source = format!("int main() {{ auto code = {OFFSET_COMMAND}; }}");
+        let web = web_adapter(&source).unwrap();
+        assert!(web.contains(WEB_COMMAND) && !web.contains("-ptrofs"));
+        assert!(web_adapter("int main() {}").is_err());
+        assert!(web_adapter(&format!("{source}{source}")).is_err());
+    }
 
     fn translated(clock_count: usize) -> Files {
         Files::from([

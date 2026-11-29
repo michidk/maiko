@@ -9,10 +9,10 @@
 //! track's start and end (`track_info`) and then plays exactly that range (`play`), so the unit only
 //! has to be consistent; it is converted to 2352-byte sectors at 75 per second.
 use crate::Locked;
+use crate::fs::File;
 use crate::guest::GuestFrame;
 use crate::host::rg_host_readable;
 use crate::rg_log;
-use std::fs::File;
 use std::io;
 use std::path::Path;
 use std::sync::Mutex;
@@ -133,7 +133,7 @@ impl Disc {
     /// The disc a cue sheet describes, its image files looked up beside it ignoring case.
     fn open(cue: &Path) -> io::Result<Self> {
         let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
-        let parsed = parse_cue(&std::fs::read_to_string(cue)?)
+        let parsed = parse_cue(&crate::fs::read_to_string(cue)?)
             .ok_or_else(|| invalid("unusable cue sheet".into()))?;
         let directory = cue.parent().unwrap_or(Path::new("."));
         let (mut files, mut bounds, mut base) = (Vec::new(), Vec::new(), 0);
@@ -521,7 +521,7 @@ mod tests {
         for s in 0..sectors {
             bytes.extend(std::iter::repeat_n(((s % 100) + 1) as u8, SECTOR as usize));
         }
-        std::fs::write(dir.path().join("game.gog"), bytes).unwrap();
+        crate::fs::write(dir.path().join("game.gog"), bytes).unwrap();
         let cue: String = std::iter::once("FILE \"game.gog\" BINARY\n".to_string())
             .chain(starts.iter().enumerate().map(|(i, s)| {
                 format!(
@@ -533,7 +533,7 @@ mod tests {
                 )
             }))
             .collect();
-        std::fs::write(dir.path().join("game.ins"), cue).unwrap();
+        crate::fs::write(dir.path().join("game.ins"), cue).unwrap();
         let disc = Disc::open(&dir.path().join("game.ins")).unwrap();
         (dir, disc)
     }
@@ -583,8 +583,8 @@ mod tests {
     #[test]
     fn a_cue_sheet_longer_than_the_image_is_refused() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("game.gog"), vec![0; 2 * SECTOR as usize]).unwrap();
-        std::fs::write(
+        crate::fs::write(dir.path().join("game.gog"), vec![0; 2 * SECTOR as usize]).unwrap();
+        crate::fs::write(
             dir.path().join("game.ins"),
             "FILE game.gog BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:05:00\n",
         )
@@ -596,10 +596,10 @@ mod tests {
     fn a_disc_split_into_files_plays_across_them_in_disc_sectors() {
         let dir = tempfile::tempdir().unwrap();
         let sectors = |count: usize, value: u8| vec![value; count * SECTOR as usize];
-        std::fs::write(dir.path().join("Track 1.bin"), sectors(4, 1)).unwrap();
-        std::fs::write(dir.path().join("TRACK 2.BIN"), sectors(3, 2)).unwrap();
-        std::fs::write(dir.path().join("track 3.bin"), sectors(5, 3)).unwrap();
-        std::fs::write(
+        crate::fs::write(dir.path().join("Track 1.bin"), sectors(4, 1)).unwrap();
+        crate::fs::write(dir.path().join("TRACK 2.BIN"), sectors(3, 2)).unwrap();
+        crate::fs::write(dir.path().join("track 3.bin"), sectors(5, 3)).unwrap();
+        crate::fs::write(
             dir.path().join("disc.cue"),
             "FILE \"Track 1.bin\" BINARY\n TRACK 01 MODE1/2352\n  INDEX 01 00:00:00\nFILE \"Track 2.bin\" BINARY\n TRACK 02 AUDIO\n  INDEX 00 00:00:00\n  INDEX 01 00:00:01\nFILE \"Track 3.bin\" BINARY\n TRACK 03 AUDIO\n  INDEX 01 00:00:00\n",
         )
@@ -621,7 +621,7 @@ mod tests {
         player.mix(&mut [0u8; 4]);
         assert_eq!(player.status(), STOPPED);
         // A file the cue sheet names but that is missing is reported.
-        std::fs::remove_file(dir.path().join("track 3.bin")).unwrap();
+        crate::fs::remove_file(dir.path().join("track 3.bin")).unwrap();
         assert!(Disc::open(&dir.path().join("disc.cue")).is_err());
     }
 }

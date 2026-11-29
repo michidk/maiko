@@ -1,11 +1,14 @@
 use crate::Locked;
+use crate::time::{Duration, Instant};
 use std::cell::RefCell;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{Arc, atomic::AtomicBool};
 use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, AtomicU32, Ordering},
+    Mutex,
+    atomic::{AtomicU32, Ordering},
 };
+#[cfg(not(target_arch = "wasm32"))]
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
 
 const STARTUP_STEP: Duration = Duration::from_nanos(1_000_000_000 / 12);
 
@@ -164,10 +167,23 @@ pub fn pace_startup_clock(remaining: u32) {
     STARTUP_PACER.with(|pacer| {
         let mut pacer = pacer.borrow_mut();
         if let Some(delay) = pacer.delay(remaining, Instant::now()) {
-            thread::sleep(delay);
+            sleep(delay);
             pacer.last_step = Some(Instant::now());
         }
     });
+}
+
+fn sleep(delay: Duration) {
+    #[cfg(not(target_arch = "wasm32"))]
+    thread::sleep(delay);
+    // The browser's thread cannot sleep; it runs the page until the time has passed.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let until = Instant::now() + delay;
+        while Instant::now() < until {
+            crate::os::wait(false);
+        }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -175,8 +191,29 @@ pub static rg_bios_ticks: AtomicU32 = AtomicU32::new(0);
 
 struct Clock {
     began: Instant,
+    #[cfg(not(target_arch = "wasm32"))]
     stop: Arc<AtomicBool>,
+    #[cfg(not(target_arch = "wasm32"))]
     worker: JoinHandle<()>,
+}
+
+/// Brings the BIOS tick count up to date. A browser has no clock thread, so the web build of the
+/// game calls this before each of its reads of the count (`tools` text hook) and the host calls it
+/// whenever the game asks for a service.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn rg_bios_refresh() {
+    refresh_ticks();
+    // The game polls the count in loops that wait for the next tick.
+    crate::os::breathe();
+}
+
+#[cfg(target_arch = "wasm32")]
+fn refresh_ticks() {
+    if let Some(clock) = CLOCK.locked().as_ref() {
+        let nanos = clock.began.elapsed().as_nanos() as u64;
+        rg_bios_ticks.store(rg_clock_convert(nanos, 1_000_000_000), Ordering::Relaxed);
+    }
 }
 static CLOCK: Mutex<Option<Clock>> = Mutex::new(None);
 
@@ -195,33 +232,42 @@ pub extern "C" fn rg_clock_start() -> i32 {
         return 1;
     }
     let began = Instant::now();
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopping = Arc::clone(&stop);
     rg_bios_ticks.store(0, Ordering::Relaxed);
-    let Ok(worker) = thread::Builder::new()
-        .name("Redguard BIOS clock".into())
-        .spawn(move || {
-            while !stopping.load(Ordering::Acquire) {
-                let nanos = began.elapsed().as_nanos() as u64;
-                rg_bios_ticks.store(rg_clock_convert(nanos, 1_000_000_000), Ordering::Relaxed);
-                thread::park_timeout(Duration::from_millis(1));
-            }
-        })
-    else {
-        return 0;
-    };
-    *clock = Some(Clock {
-        began,
-        stop,
-        worker,
-    });
+    #[cfg(target_arch = "wasm32")]
+    {
+        *clock = Some(Clock { began });
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = Arc::clone(&stop);
+        let Ok(worker) = thread::Builder::new()
+            .name("Redguard BIOS clock".into())
+            .spawn(move || {
+                while !stopping.load(Ordering::Acquire) {
+                    let nanos = began.elapsed().as_nanos() as u64;
+                    rg_bios_ticks.store(rg_clock_convert(nanos, 1_000_000_000), Ordering::Relaxed);
+                    thread::park_timeout(Duration::from_millis(1));
+                }
+            })
+        else {
+            return 0;
+        };
+        *clock = Some(Clock {
+            began,
+            stop,
+            worker,
+        });
+    }
     1
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rg_clock_stop() {
-    let mut clock = CLOCK.locked();
-    if let Some(clock) = clock.take() {
+    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
+    let stopped = CLOCK.locked().take();
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(clock) = stopped {
         clock.stop.store(true, Ordering::Release);
         clock.worker.thread().unpark();
         let _ = clock.worker.join();
@@ -229,6 +275,8 @@ pub extern "C" fn rg_clock_stop() {
 }
 
 pub fn rg_clock_milliseconds() -> u32 {
+    #[cfg(target_arch = "wasm32")]
+    refresh_ticks();
     CLOCK
         .locked()
         .as_ref()

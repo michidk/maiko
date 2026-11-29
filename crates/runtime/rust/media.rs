@@ -1,10 +1,10 @@
 //! Read-only ISO root files exposed to the original DOS movie player.
 use crate::Locked;
+use crate::fs::File;
 use crate::guest::GuestFrame;
 use crate::memory::guest_ptr;
 use crate::rg_log;
 use std::ffi::{CStr, c_char, c_int};
-use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::Mutex;
@@ -406,6 +406,6 @@ mod tests {
     }
 
     fn fs_write(path: &Path, bytes: &[u8]) {
-        std::fs::write(path, bytes).unwrap();
+        crate::fs::write(path, bytes).unwrap();
     }
 }

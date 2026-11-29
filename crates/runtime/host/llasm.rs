@@ -81,6 +81,12 @@ pub unsafe extern "C" fn rg_llasm_target(cpu: *const Cpu) -> u32 {
 /// readable guest arguments. Reentrant keyboard callbacks use their own CPU.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rg_llasm_service(cpu: *mut Cpu, service: u32) {
+    // No clock thread in a browser: every service brings the BIOS ticks up to date.
+    #[cfg(target_arch = "wasm32")]
+    {
+        maiko_runtime::timing::rg_bios_refresh();
+        maiko_runtime::breathe();
+    }
     let cpu = unsafe { &mut *cpu };
     let r = cpu.registers;
     let mut frame = GuestFrame {

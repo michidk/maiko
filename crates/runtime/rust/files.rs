@@ -1,14 +1,18 @@
 //! Original DOS file handles and DTA searches, with one host-independent policy.
 use crate::Locked;
+#[cfg(target_arch = "wasm32")]
+use crate::fs::cap::{FollowSymlinks, OpenOptions, OpenOptionsFollowExt};
+use crate::fs::{File, Metadata};
 use crate::guest::GuestFrame;
 use crate::media::rg_cd_service;
 use crate::memory::guest_ptr;
 use crate::rg_log;
 use crate::storage::{self, STORAGE, Storage};
+#[cfg(not(target_arch = "wasm32"))]
 use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
+#[cfg(not(target_arch = "wasm32"))]
 use cap_std::fs::OpenOptions;
 use std::ffi::c_int;
-use std::fs::{File, Metadata};
 use std::io::{self, IsTerminal, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -153,7 +157,7 @@ fn open_file(
 
 fn host_asset_path(request: &str) -> io::Result<PathBuf> {
     let path = PathBuf::from(request);
-    match std::fs::metadata(&path) {
+    match crate::fs::metadata(&path) {
         Ok(_) => return Ok(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(error),
@@ -346,7 +350,7 @@ impl Files {
                         } else {
                             host_asset_path(&request)
                         };
-                        match result.and_then(|p| std::fs::metadata(&p)) {
+                        match result.and_then(|p| crate::fs::metadata(&p)) {
                             Ok(meta) => {
                                 frame.ecx = attributes(&meta, "").into();
                                 frame.success(frame.eax as u32);
@@ -474,7 +478,12 @@ impl Files {
                 if frame.eax & 255 != 0 {
                     return false;
                 }
-                frame.edx = if open.file.is_terminal() { 0x80 } else { 0 };
+                #[cfg(not(target_arch = "wasm32"))]
+                let terminal = open.file.is_terminal();
+                // The page's files are never terminals.
+                #[cfg(target_arch = "wasm32")]
+                let terminal = false;
+                frame.edx = if terminal { 0x80 } else { 0 };
                 frame.success(frame.edx as u32);
             }
             // The save list asks for each save's date and time while refreshing.
@@ -519,7 +528,7 @@ fn entries(storage: Option<&Storage>, request: &str, filter: u32) -> io::Result<
     for (phase, directory) in
         std::iter::once((false, path)).chain(overlay.map(|u| (true, u.path.join("MAPS"))))
     {
-        for entry in std::fs::read_dir(directory)? {
+        for entry in crate::fs::read_dir(directory)? {
             let entry = entry?;
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };

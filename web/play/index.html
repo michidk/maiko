@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play Redguard · Maiko</title>
+  <script type="importmap">{ "imports": { "maiko": "./host.js" } }</script>
+  <style>
+    :root { color-scheme: dark; --ink: #f1e6d0; --muted: #b9a98c; --ground: #120d0a; --accent: #d9a441; }
+    html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 40rem; margin: 0 auto; padding: 4rem 1rem; }
+    h1 { font-size: 2rem; margin: 0 0 1rem; }
+    label.button { display: inline-block; padding: .75rem 1.25rem; border-radius: .5rem; background: var(--accent); color: #1b1208; font-weight: 600; cursor: pointer; }
+    label.button:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+    #folder { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    #status { color: var(--muted); min-height: 1.5em; }
+    #log { max-height: 12rem; overflow: auto; font-size: .75rem; color: var(--muted); white-space: pre-wrap; }
+    canvas { display: none; }
+    body.playing main { display: none; }
+    body.playing canvas { display: block; position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; outline: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Play Redguard in your browser</h1>
+    <p>Choose your Redguard folder: the GOG installation folder or the folder that holds <code>RGFX.EXE</code>. The game reads it on this device; nothing is uploaded. Saved games stay in this browser.</p>
+    <p id="choose" hidden><label class="button">Choose game folder<input id="folder" type="file" webkitdirectory></label></p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <pre id="log"></pre>
+  </main>
+  <canvas id="maiko" tabindex="0" aria-label="Redguard"></canvas>
+  <script type="module" src="./play.js"></script>
+</body>
+</html>

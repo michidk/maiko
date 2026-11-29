@@ -88,6 +88,20 @@ impl Builder {
             .map_err(error)?,
         )
     }
+    /// The web build: [`Builder::finish`] for the web backend. The Mac kit supplies its translator.
+    pub fn finish_web(&self, files: JsValue) -> Result<JsValue, JsValue> {
+        self.mac()?;
+        let build = Image::load(&self.input).map_err(error)?.build;
+        to_js(crate::llasm::finish_web(from_js(files)?, build).map_err(error)?)
+    }
+    /// The LLasm adapter source for the web backend.
+    pub fn web_adapter(&self) -> Result<Vec<u8>, JsValue> {
+        let source = String::from_utf8(self.asset("llasm.d")?)
+            .map_err(|_| error("Invalid LLasm adapter".into()))?;
+        Ok(crate::llasm::web_adapter(&source)
+            .map_err(error)?
+            .into_bytes())
+    }
     pub fn tool(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         if !self.kit.manifest.target.tools().contains(&name) {
             return Err(error("Unknown compiler tool".into()));

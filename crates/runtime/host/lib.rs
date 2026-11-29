@@ -556,6 +556,20 @@ unsafe fn blocked(service: u32, f: &GuestFrame) -> ! {
         std::process::abort();
     }
 }
+/// The page's entry point (`web/play.js`), run as a JavaScript Promise Integration export so the
+/// game can wait for the browser. Returns the game's exit status.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn maiko_main() -> c_int {
+    let arguments: Vec<std::ffi::CString> = std::iter::once("redguard".to_owned())
+        .chain(maiko_runtime::arguments())
+        .filter_map(|argument| std::ffi::CString::new(argument).ok())
+        .collect();
+    let pointers: Vec<*const c_char> = arguments.iter().map(|argument| argument.as_ptr()).collect();
+    maiko_runtime::run_game(|| unsafe {
+        rg_native_main(pointers.len() as c_int, pointers.as_ptr())
+    })
+}
 /// # Safety
 /// The linker must provide the translated image and entry trampoline. Called
 /// once on the initial thread with C-compatible process arguments.

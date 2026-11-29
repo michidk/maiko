@@ -2,11 +2,16 @@
 //! User operations stay relative to opened capability directories. Each parent
 //! is opened without following links; installation data is never writable.
 use crate::Locked;
+#[cfg(target_arch = "wasm32")]
+use crate::fs::cap::{Dir, FollowSymlinks, OpenOptions, OpenOptionsFollowExt, ambient_authority};
 use crate::os::{canonical, inside, path_cstring, sync_directory};
 pub(crate) use crate::os::{path_from_c, rename_noreplace};
 use crate::rg_log;
+#[cfg(not(target_arch = "wasm32"))]
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
+#[cfg(not(target_arch = "wasm32"))]
 use cap_std::ambient_authority;
+#[cfg(not(target_arch = "wasm32"))]
 use cap_std::fs::{Dir, OpenOptions};
 #[cfg(unix)]
 use std::ffi::CString;
@@ -148,7 +153,7 @@ impl Storage {
         if request.starts_with('/') {
             return normalize(&request, "");
         }
-        let cwd = std::env::current_dir()?;
+        let cwd = crate::current_dir()?;
         let tail = std::iter::once(&self.game)
             .chain(self.user.iter())
             .find_map(|root| inside(&cwd, &root.path))
@@ -200,7 +205,7 @@ impl Storage {
             let leaf = std::str::from_utf8(leaf).map_err(|_| absent())?;
             for folder in ["", "MOVIES/", "ANIMS/", "VIDEO/"] {
                 if let Ok((_, _, path)) = self.parent(&format!("{folder}{leaf}"), false, false)
-                    && std::fs::metadata(&path).is_ok_and(|m| m.is_file())
+                    && crate::fs::metadata(&path).is_ok_and(|m| m.is_file())
                 {
                     rg_log!("MOVIE loose {request} -> {}", path.display());
                     return Ok(path);
@@ -233,7 +238,7 @@ impl Storage {
     /// Writes those files into a separate folder instead (`--user-dir`), seeded from the game's
     /// own copies the first time.
     pub(crate) fn initialize_user(&mut self, path: &Path) -> io::Result<()> {
-        let target = if path.exists() {
+        let target = if crate::fs::metadata(path).is_ok() {
             canonical(path)?
         } else {
             let absolute = std::path::absolute(path)?;
@@ -244,7 +249,7 @@ impl Storage {
         {
             return Err(denied());
         }
-        match std::fs::create_dir(&target) {
+        match crate::fs::create_dir(&target) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
@@ -266,7 +271,7 @@ impl Storage {
                 let maps = directory(&dir, OsStr::new("MAPS"))?;
                 if let Ok(name) = case_name(&self.game.dir, OsStr::new("MAPS"), false) {
                     let source = self.game.path.join(name);
-                    for entry in std::fs::read_dir(&source)? {
+                    for entry in crate::fs::read_dir(&source)? {
                         let entry = entry?;
                         if entry
                             .file_name()
@@ -331,7 +336,7 @@ fn copy_file(source: &Path, destination: &Dir, name: &OsStr) -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    let mut input = std::fs::File::open(source.join(name))?;
+    let mut input = crate::fs::File::open(source.join(name))?;
     if !input.metadata()?.is_file() {
         return Err(denied());
     }
@@ -375,10 +380,10 @@ fn copy_tree(source: &Path, destination: &Dir, depth: usize) -> io::Result<()> {
     if depth > 8 {
         return Err(denied());
     }
-    for entry in std::fs::read_dir(source)? {
+    for entry in crate::fs::read_dir(source)? {
         let entry = entry?;
         let name = entry.file_name();
-        let meta = std::fs::metadata(source.join(&name))?;
+        let meta = crate::fs::metadata(source.join(&name))?;
         if meta.is_file() {
             copy_file(source, destination, &name)?;
         } else if meta.is_dir() {
@@ -494,7 +499,7 @@ pub unsafe extern "C" fn rg_user_storage_init(game: *const c_char, user: *const 
 pub unsafe extern "C" fn rg_host_cwd(capacity: u32, out: *mut c_char) -> u32 {
     let result = (|| {
         let storage = STORAGE.locked();
-        let cwd = std::env::current_dir()?;
+        let cwd = crate::current_dir()?;
         let path = if let Some(storage) = storage.as_ref() {
             let relative = std::iter::once(&storage.game)
                 .chain(storage.user.iter())
@@ -528,7 +533,7 @@ pub unsafe extern "C" fn rg_host_chdir(path: *const c_char) -> c_int {
         } else {
             path
         };
-        std::env::set_current_dir(target)
+        crate::set_current_dir(&target)
     })();
     result.is_ok() as c_int
 }
@@ -539,8 +544,8 @@ mod tests {
     #[test]
     fn by_default_the_game_writes_its_own_files_in_its_folder() {
         let folder = tempfile::tempdir().unwrap();
-        std::fs::write(folder.path().join("RGFX.EXE"), "game").unwrap();
-        std::fs::write(folder.path().join("SYSTEM.INI"), "[screen]").unwrap();
+        crate::fs::write(folder.path().join("RGFX.EXE"), "game").unwrap();
+        crate::fs::write(folder.path().join("SYSTEM.INI"), "[screen]").unwrap();
         let mut storage = Storage::select(folder.path()).unwrap();
         storage.use_game_folder().unwrap();
         let game = canonical(folder.path()).unwrap();
@@ -607,18 +612,18 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let game = root.path().join("game");
         let user = root.path().join("user");
-        std::fs::create_dir_all(game.join("Savegame/SAVEGAME.001")).unwrap();
-        std::fs::write(game.join("Savegame/SAVEGAME.001/SAVEGAME.SAV"), b"original").unwrap();
-        std::fs::write(game.join("SYSTEM.INI"), b"settings").unwrap();
+        crate::fs::create_dir_all(game.join("Savegame/SAVEGAME.001")).unwrap();
+        crate::fs::write(game.join("Savegame/SAVEGAME.001/SAVEGAME.SAV"), b"original").unwrap();
+        crate::fs::write(game.join("SYSTEM.INI"), b"settings").unwrap();
         let mut storage = Storage::select(&game).unwrap();
         assert!(storage.initialize_user(&game.join("bad")).is_err());
         assert!(!game.join("bad").exists());
         storage.initialize_user(&user).unwrap();
         let saved = user.join("SAVEGAME/SAVEGAME.001/SAVEGAME.SAV");
-        assert_eq!(std::fs::read(&saved).unwrap(), b"original");
-        std::fs::write(&saved, b"user").unwrap();
+        assert_eq!(crate::fs::read(&saved).unwrap(), b"original");
+        crate::fs::write(&saved, b"user").unwrap();
         storage.initialize_user(&user).unwrap();
-        assert_eq!(std::fs::read(&saved).unwrap(), b"user");
+        assert_eq!(crate::fs::read(&saved).unwrap(), b"user");
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(root.path(), user.join("SAVEGAME/escape")).unwrap();
@@ -628,6 +633,9 @@ mod tests {
                     .is_err()
             );
         }
-        assert_eq!(std::fs::read(game.join("SYSTEM.INI")).unwrap(), b"settings");
+        assert_eq!(
+            crate::fs::read(game.join("SYSTEM.INI")).unwrap(),
+            b"settings"
+        );
     }
 }
