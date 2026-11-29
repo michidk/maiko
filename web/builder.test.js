@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { initializeBuilder } from './builder.js';
+import { initializeBuilder, downloadAsset } from './builder.js';
 
 test('reports builder download and initialization before executable validation', async () => {
   const original = globalThis.fetch;
@@ -30,7 +30,7 @@ test('a stalled builder request fails and aborts instead of waiting indefinitely
     return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
   };
   try {
-    await expect(initializeBuilder(() => {}, '/builder.wasm', () => {}, 20)).rejects.toThrow('Downloading the browser builder stopped responding');
+    await expect(initializeBuilder(() => {}, '/builder.wasm', () => {}, 20)).rejects.toThrow('The download stopped responding');
     expect(signal.aborted).toBe(true);
   } finally { globalThis.fetch = original; }
 });
@@ -42,5 +42,77 @@ test('reports HTTP errors and initialization stalls at the correct stage', async
     await expect(initializeBuilder(() => {}, '/missing.wasm', () => {})).rejects.toThrow('HTTP 404');
     globalThis.fetch = async () => new Response(new Uint8Array([0]));
     await expect(initializeBuilder(() => new Promise(() => {}), '/builder.wasm', () => {}, 20)).rejects.toThrow('Initializing the browser builder stopped responding');
+  } finally { globalThis.fetch = original; }
+});
+
+test('a dropped range retries the current part and preserves completed parts', async () => {
+  const original = globalThis.fetch;
+  const bytes = new TextEncoder().encode('0123456789');
+  const requests = [];
+  const stages = [];
+  let dropped = false;
+  globalThis.fetch = async (_, { headers }) => {
+    const range = headers.Range;
+    requests.push(range);
+    const [, begin, end] = range.match(/bytes=(\d+)-(\d+)/).map(Number);
+    const last = Math.min(end, bytes.length - 1);
+    const content = bytes.slice(begin, last + 1);
+    const body = begin === 4 && !dropped ? new ReadableStream({
+      start(controller) { dropped = true; controller.enqueue(content.slice(0, 2)); },
+      pull(controller) { controller.error(new TypeError('Failed to fetch')); },
+    }) : content;
+    return new Response(body, { status: 206, headers: { 'content-range': `bytes ${begin}-${last}/${bytes.length}` } });
+  };
+  try {
+    const result = await downloadAsset('/kits/web.zip', 'Downloading web tools', message => stages.push(message), { chunkSize: 4 });
+    expect(result).toEqual(bytes);
+    expect(requests).toEqual(['bytes=0-3', 'bytes=4-7', 'bytes=4-7', 'bytes=8-11']);
+    expect(stages.some(message => message.includes('retrying part'))).toBe(true);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a server ignoring Range returns one complete file without duplicated bytes', async () => {
+  const original = globalThis.fetch;
+  const bytes = new TextEncoder().encode('0123456789');
+  let requests = 0;
+  globalThis.fetch = async () => ++requests === 1
+    ? new Response(bytes.slice(0, 4), { status: 206, headers: { 'content-range': 'bytes 0-3/10' } })
+    : new Response(bytes);
+  try {
+    expect(await downloadAsset('/kit.zip', 'Tools', () => {}, { chunkSize: 4 })).toEqual(bytes);
+    expect(requests).toBe(2);
+  } finally { globalThis.fetch = original; }
+});
+
+test('persistent network failures identify the resource and stop after three attempts', async () => {
+  const original = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw new TypeError('Failed to fetch'); };
+  try {
+    await expect(downloadAsset('./kits/web.zip', 'Downloading web tools', () => {})).rejects.toThrow('Downloading web tools failed (./kits/web.zip): Failed to fetch');
+    expect(requests).toBe(3);
+  } finally { globalThis.fetch = original; }
+});
+
+test('refuses an unexpected range offset instead of assembling corrupt tool bytes', async () => {
+  const original = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return new Response(new Uint8Array([7]), { status: 206, headers: { 'content-range': 'bytes 1-1/2' } });
+  };
+  try {
+    await expect(downloadAsset('/kit.zip', 'Tools', () => {})).rejects.toThrow('Invalid download range');
+    expect(requests).toBe(1);
+  } finally { globalThis.fetch = original; }
+});
+
+test('a compressed whole-file response uses decoded bytes rather than compressed Content-Length', async () => {
+  const original = globalThis.fetch;
+  const bytes = new TextEncoder().encode('decoded file contents');
+  // Fetch has already decompressed the response stream seen by the downloader.
+  globalThis.fetch = async () => new Response(bytes, { headers: { 'content-encoding': 'gzip', 'content-length': '10' } });
+  try {
+    expect(await downloadAsset('/kit.zip', 'Tools', () => {})).toEqual(bytes);
   } finally { globalThis.fetch = original; }
 });

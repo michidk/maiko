@@ -1,6 +1,6 @@
 import init, { Builder, validate, web_llvm, web_bindings } from './pkg/maiko_patcher.js';
 import { runWasi, runLlasm } from './wasi.js';
-import { initializeBuilder } from './builder.js';
+import { initializeBuilder, downloadAsset } from './builder.js';
 
 let mainThreadReply;
 const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -61,9 +61,8 @@ self.onmessage = async ({ data }) => {
     const input = new Uint8Array(data.input);
     const sourceHash = validate(input);
     stage('Downloading build tools…');
-    const index = await fetch('./kits.json', { cache: 'no-cache' });
-    if (!index.ok) throw new Error('The runtime index is unavailable. Try again later.');
-    const kits = await index.json();
+    const index = await downloadAsset('./kits.json', 'Downloading the runtime index', stage);
+    const kits = JSON.parse(new TextDecoder().decode(index));
     const kit = kits[data.target];
     if (!kit || typeof kit.sha256 !== 'string') throw new Error('This platform does not have a published runtime kit yet.');
     const cacheKey = `${sourceHash}:${kit.sha256}:${Boolean(data.v5Fixes)}:${new URL(import.meta.url).search}:1`;
@@ -71,11 +70,9 @@ self.onmessage = async ({ data }) => {
       const cached = await cachedBuild(cacheKey);
       if (cached) { stage('Using your saved browser build…'); completeWeb(cached); return; }
     }
-    const response = await fetch(`./kits/${data.target}.zip`, { cache: 'no-cache' });
-    if (!response.ok) throw new Error('The runtime download failed. Check your connection and try again.');
-    const bytes = await response.arrayBuffer();
+    const bytes = await downloadAsset(`./kits/${data.target}.zip`, `Downloading the ${data.target} build tools`, stage);
     if (await digest(bytes) !== kit.sha256) throw new Error('The runtime download failed its checksum check. Reload the page and try again.');
-    builder = new Builder(input, new Uint8Array(bytes), data.target, Boolean(data.v5Fixes));
+    builder = new Builder(input, bytes, data.target, Boolean(data.v5Fixes));
     stage('Building game engine…');
     let files = builder.prepare();
     let executable;
