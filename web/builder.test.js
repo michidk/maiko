@@ -17,7 +17,8 @@ test('reports builder download and initialization before executable validation',
     await initializeBuilder(async input => { initialized = input.module_or_path; }, '/builder.wasm', message => stages.push(message));
     expect(initialized).toEqual(bytes);
     expect(stages[0]).toBe('Downloading the browser builder…');
-    expect(stages).toContain('Downloading the browser builder… 1.0 of 2.0 MiB');
+    expect(stages).toContain('Downloading the browser builder… 1.0 of 2.0 MiB (50%)');
+    expect(stages.at(-2)).toBe('Downloading the browser builder… 2.0 of 2.0 MiB (100%)');
     expect(stages.at(-1)).toBe('Initializing the browser builder…');
   } finally { globalThis.fetch = original; }
 });

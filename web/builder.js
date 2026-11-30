@@ -49,7 +49,7 @@ export async function downloadAsset(url, label, stage, { timeoutMs = 60000, atte
               loaded += value.length;
               if (loaded - reported >= 1024 * 1024) {
                 const count = (ranged ? received : 0) + loaded;
-                stage(`${label}… ${(count / 1024 / 1024).toFixed(1)}${expected > 0 ? ` of ${(expected / 1024 / 1024).toFixed(1)}` : ''} MiB`);
+                stage(`${label}… ${(count / 1024 / 1024).toFixed(1)}${expected > 0 ? ` of ${(expected / 1024 / 1024).toFixed(1)}` : ''} MiB${expected > 0 ? ` (${Math.min(99, Math.round(count / expected * 100))}%)` : ''}`);
                 reported = loaded;
               }
             }
@@ -80,6 +80,7 @@ export async function downloadAsset(url, label, stage, { timeoutMs = 60000, atte
   const bytes = new Uint8Array(received);
   let offset = 0;
   for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+  if (received >= 1024 * 1024) stage(`${label}… ${(received / 1024 / 1024).toFixed(1)} of ${(received / 1024 / 1024).toFixed(1)} MiB (100%)`);
   return bytes;
 }
 
