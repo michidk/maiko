@@ -280,7 +280,7 @@ pub unsafe extern "C" fn rg_install_select(argc: c_int, argv: *const *const c_ch
                 unsafe { storage::path_from_c(arg) }.map(PathBuf::into_os_string)
             })
             .collect::<io::Result<Vec<_>>>()?;
-        let selection=Selection::parse(args).inspect_err(|_| rg_log!("Usage: redguard-native [--game-dir GAME_DIRECTORY | --choose-game-dir] [--user-dir SAVE_DIRECTORY] [--cd-image DISC_IMAGE_CUE_OR_FOLDER] [--fullscreen | --window-size WIDTHxHEIGHT] [--skip-intro] [--skip-outro] [--load-save SLOT] [--texture-filter original|smooth|sharp]"))?;
+        let selection=Selection::parse(args).inspect_err(|_| rg_log!("Usage: {} [--game-dir GAME_DIRECTORY | --choose-game-dir] [--user-dir SAVE_DIRECTORY] [--cd-image DISC_IMAGE_CUE_OR_FOLDER] [--fullscreen | --window-size WIDTHxHEIGHT] [--skip-intro] [--skip-outro] [--load-save SLOT] [--texture-filter original|smooth|sharp]", maiko_launcher::settings::GAME))?;
         select(selection)
     })();
     if let Err(e) = &result {

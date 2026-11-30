@@ -86,13 +86,13 @@ def runtime_directory(target, built, destination):
                 leaf = name.removeprefix('runtime/')
                 # shortcut: the v1.0.2 seed carries the old launcher name, the pthread DLL and the SDL
                 # build note; drop those names once a release ships without them.
-                if leaf in ('README.txt', 'maiko.exe', 'maiko-launcher.exe', 'libwinpthread-1.dll', 'SDL-BUILD.txt'):
+                if leaf in ('README.txt', 'maiko.exe', 'maiko-launcher.exe', 'launcher.exe', 'libwinpthread-1.dll', 'SDL-BUILD.txt'):
                     continue
                 data = seed.read(name)
                 (destination / leaf).write_bytes(notices(data.decode(), target).encode() if leaf == 'LICENSES.txt' else data)
     # The launcher is the part that changes per release.
     shutil.copyfile(ROOT / 'platforms' / target / 'README.txt', destination / 'README.txt')
-    launcher = 'maiko-launcher.exe' if target == 'windows' else 'maiko'
+    launcher = 'launcher.exe' if target == 'windows' else 'maiko'
     shutil.copyfile(built / launcher, destination / launcher)
 
 

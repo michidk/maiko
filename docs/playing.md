@@ -4,7 +4,7 @@ The reference behind the [README](../README.md): every option, the controller la
 
 ## Launcher settings
 
-Start `maiko-launcher.exe` on Windows or `./maiko` on Linux and macOS. Open **Game Options** to configure fullscreen, window size, renderer, textures and skipping movies, then click **Play Redguard**.
+Start `launcher.exe` on Windows or `./maiko` on Linux and macOS. Open **Game Options** to configure fullscreen, window size, renderer, textures and skipping movies, then click **Play Redguard**.
 
 For direct game-executable usage, see [Advanced use](#advanced-use). The command-line options there do not apply to the launcher.
 
@@ -108,12 +108,12 @@ redguard-native [--game-dir FOLDER | --choose-game-dir] [--user-dir FOLDER] [--c
                 [--texture-filter original|smooth|sharp]
 ```
 
-These options apply only to the game executable, `redguard-native` on Linux and macOS or `redguard-native.exe` on Windows. They do not work on the launcher. For normal play, use the launcher's **Game Options** instead.
+These options apply only to the game executable, `redguard-native` on Linux and macOS or `maiko.exe` on Windows. They do not work on the launcher. For normal play, use the launcher's **Game Options** instead.
 
-Every option is optional. With none, the program finds the game and starts the original book menu. An unknown option, or a missing or invalid value, makes the program print this usage line and exit with code 1. On Windows, to use options without a terminal, make a shortcut to `redguard-native.exe` and add them after the path in the shortcut's **Target**; from a terminal, add them to the command, for example:
+Every option is optional. With none, the program finds the game and starts the original book menu. An unknown option, or a missing or invalid value, makes the program print this usage line and exit with code 1. On Windows, to use options without a terminal, make a shortcut to `maiko.exe` and add them after the path in the shortcut's **Target**; from a terminal, add them to the command, for example:
 
 ```bat
-redguard-native.exe --fullscreen --skip-intro --load-save 1
+maiko.exe --fullscreen --skip-intro --load-save 1
 ```
 
 | Option | Effect |
@@ -140,5 +140,5 @@ The program also reads `REDGUARD_DIR`, the game folder; `--game-dir` takes prece
 Session logs are written automatically. To also capture the game executable's terminal output on Windows, open a Command Prompt in the extracted package folder and run:
 
 ```bat
-redguard-native.exe > maiko-log.txt 2>&1
+maiko.exe > maiko-log.txt 2>&1
 ```

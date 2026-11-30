@@ -80,9 +80,9 @@ def main():
             run(['docker','exec',name,'timeout','1800' if a.link_only else '360','sh','-c',commands],stdout=log,stderr=subprocess.STDOUT)
         report['native_build_status']='linked'
         report['native_setup_build_test_seconds']=round(time.monotonic()-began,3)
-        for filename in ['redguard-native.exe','native.map','native-symbols.txt']:
+        for filename in ['maiko.exe','native.map','native-symbols.txt']:
             run(['docker','cp',name+':/work/'+filename,str(work/filename)])
-        report['native_exe_sha256']=hashlib.sha256((work/'redguard-native.exe').read_bytes()).hexdigest()
+        report['native_exe_sha256']=hashlib.sha256((work/'maiko.exe').read_bytes()).hexdigest()
         if a.link_only:
             print(work)
             return 0
@@ -98,7 +98,7 @@ def main():
         run_began=time.monotonic()
         report['native_run_limit_seconds']=a.run_seconds
         with (work/'native-wine.log').open('w') as log:
-            result = subprocess.run(['docker','exec',name,'timeout','-k','5',str(a.run_seconds),'env','WINEDEBUG=-all','WINEPREFIX=/tmp/rg-wine','LIBGL_ALWAYS_SOFTWARE=1','RG_CAPTURE_DIR=Z:\\work','xvfb-run','-a','/usr/lib/wine/wine64','redguard-native.exe','--game-dir',game_directory],stdout=log,stderr=subprocess.STDOUT,text=True)
+            result = subprocess.run(['docker','exec',name,'timeout','-k','5',str(a.run_seconds),'env','WINEDEBUG=-all','WINEPREFIX=/tmp/rg-wine','LIBGL_ALWAYS_SOFTWARE=1','RG_CAPTURE_DIR=Z:\\work','xvfb-run','-a','/usr/lib/wine/wine64','maiko.exe','--game-dir',game_directory],stdout=log,stderr=subprocess.STDOUT,text=True)
         report['native_run_seconds']=round(time.monotonic()-run_began,3)
         copy_out(name,[('/work/'+capture,work/capture) for capture in ['game-frame-first.ppm','game-frame-latest.ppm']])
         output = (work/'native-wine.log').read_text()

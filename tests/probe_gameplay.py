@@ -44,7 +44,7 @@ fcntl.flock(probe_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
 runtime=a.runtime_dir.resolve()
 root=Path('/work');prefix=root/f'gameplay-{a.action}'
 report={'action':a.action,'full_game_verified':False,'wine_used':a.wine,'native_windows_verified':False,
-        'exe_sha256':hashlib.sha256((runtime/('redguard-native.exe' if a.wine else 'redguard-native')).read_bytes()).hexdigest()}
+        'exe_sha256':hashlib.sha256((runtime/('maiko.exe' if a.wine else 'redguard-native')).read_bytes()).hexdigest()}
 environment=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',RG_CAPTURE_DIR='Z:\\work' if a.wine else '/work')
 if a.uncaptured:environment.pop('RG_CAPTURE_DIR',None)
 command=[str(runtime/'redguard-native'),'--game-dir',a.game_dir]
@@ -53,7 +53,7 @@ if a.user_dir:
     report['writable_user_storage']=True
 if a.wine:
     environment.update(WINEDEBUG='-all',WINEPREFIX=os.environ.get('WINEPREFIX','/tmp/rg-wine'))
-    command=['/usr/lib/wine/wine64',str(runtime/'redguard-native.exe'),'--game-dir',a.wine_game_dir or 'Z:'+a.game_dir.replace('/','\\')]
+    command=['/usr/lib/wine/wine64',str(runtime/'maiko.exe'),'--game-dir',a.wine_game_dir or 'Z:'+a.game_dir.replace('/','\\')]
     if a.user_dir:command+=['--user-dir','Z:'+a.user_dir.replace('/','\\')]
 if a.cd_image:
     command+=['--cd-image',('Z:'+a.cd_image.replace('/','\\')) if a.wine else a.cd_image]

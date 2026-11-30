@@ -71,7 +71,7 @@ Use `--target windows` with the Windows kit, and `--v5-fixes` for the version 5 
 
 ## Play
 
-Extract the ZIP into **its own writable folder** (not the game folder) and start the launcher: `maiko-launcher.exe` on Windows, `./maiko` on Linux and macOS. It finds your game in the usual GOG, Wine, Heroic and Lutris folders and only asks if it finds nothing. Click **Play Redguard**.
+Extract the ZIP into **its own writable folder** (not the game folder) and start the launcher: `launcher.exe` on Windows, `./maiko` on Linux and macOS. It finds your game in the usual GOG, Wine, Heroic and Lutris folders and only asks if it finds nothing. Click **Play Redguard**.
 
 - **Windows:** 64-bit Windows 10 or newer.
 - **Linux:** x86-64 with glibc 2.36 or newer, Wayland or X11, and a Vulkan or OpenGL driver.
@@ -101,10 +101,10 @@ Maiko is named after [Maiko](https://en.uesp.net/wiki/Redguard:Maiko), the carto
 
 ## Advanced use
 
-To start the game directly, run `redguard-native` on Linux or macOS, or `redguard-native.exe` on Windows. Command-line options apply to this game executable, **not the launcher**. For example, on Windows:
+To start the game directly, run `redguard-native` on Linux or macOS, or `maiko.exe` on Windows. Command-line options apply to this game executable, **not the launcher**. For example, on Windows:
 
 ```bat
-redguard-native.exe --fullscreen --skip-intro --load-save 1
+maiko.exe --fullscreen --skip-intro --load-save 1
 ```
 
 See the [command-line reference](docs/playing.md#command-line-options) for all options and environment variables. For normal play, configure the game through the launcher's **Game Options**.
