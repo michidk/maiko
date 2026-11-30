@@ -79,6 +79,8 @@ Extract the ZIP into **its own writable folder** (not the game folder) and start
 
 Use **Game Options** in the launcher to configure fullscreen, window size, renderer, textures and skipping movies. The [playing guide](docs/playing.md) covers controllers, movies, saves and logs.
 
+**In a browser (preview):** choose **Browser** in the [Maiko builder](https://michidk.github.io/maiko/), select your own Redguard folder, build and play in a Chrome or Edge tab. Your files stay on your device and browser saves stay in that profile. See [docs/web.md](docs/web.md) for requirements and limitations.
+
 ## Problems
 
 If the screen stays black, choose another **Renderer** in the launcher's Game Options. When the game crashes, the launcher saves a crash report and offers to open an [issue](https://github.com/michidk/maiko/issues); attach it and say what you were doing. See [troubleshooting](docs/playing.md#if-something-goes-wrong) and [known limitations](docs/playing.md#known-limitations).

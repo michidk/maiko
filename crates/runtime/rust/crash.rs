@@ -1,12 +1,13 @@
 //! Fatal reporting without allocation, locks, unwinding or exit cleanup.
+use crate::time::{Duration, Instant};
 use std::fmt::{self, Write};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
 #[unsafe(no_mangle)]
 pub static rg_call_head: AtomicU32 = AtomicU32::new(0);
 #[unsafe(no_mangle)]
 pub static rg_call_ring: [AtomicU32; 64] = [const { AtomicU32::new(0) }; 64];
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) static REPORTING: AtomicBool = AtomicBool::new(false);
 pub(crate) struct Report {
     bytes: [u8; 4096],
@@ -130,7 +131,7 @@ pub(crate) fn write_snapshot() {
     if let Ok(bmp) = SNAPSHOT.try_lock()
         && !bmp.is_empty()
     {
-        let _ = std::fs::write(path, &*bmp);
+        let _ = crate::fs::write(path, &*bmp);
     }
 }
 

@@ -5,40 +5,42 @@ use std::alloc::Layout;
 use std::ffi::{c_int, c_void};
 use std::ptr::NonNull;
 use std::sync::Mutex;
-#[cfg(feature = "llasm")]
+#[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
 use std::sync::OnceLock;
 
 const MAX_ALLOCATIONS: usize = 49152;
 const BLOCK: usize = 1 << 20;
 /// Windows' allocation granularity; also a multiple of every Unix page size.
+#[cfg(not(target_arch = "wasm32"))]
 const GRANULE: u64 = 0x10000;
 /// The guest's lowest 1 MiB + 64 KiB stays unmapped, as DOS reserved it.
+#[cfg(not(target_arch = "wasm32"))]
 const LOW_START: u64 = 0x11_0000;
 const GUEST_WINDOW: u64 = 0x8000_0000;
 const ALIGN: usize = 16;
 
-#[cfg(feature = "llasm")]
+#[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
 static POINTER_OFFSET: OnceLock<Option<usize>> = OnceLock::new();
 
 pub fn guest_base() -> usize {
-    #[cfg(feature = "llasm")]
+    #[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
     {
         POINTER_OFFSET.get().copied().flatten().unwrap_or(0)
     }
-    #[cfg(not(feature = "llasm"))]
+    #[cfg(not(all(feature = "llasm", not(target_arch = "wasm32"))))]
     {
         0
     }
 }
 
-#[cfg(feature = "llasm")]
+#[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
 unsafe extern "C" {
     /// Set by the translated engine; receives the base its guest pointers are relative to.
     static ptr_initialize_pointers: Option<unsafe extern "C" fn(u64)>;
 }
 
 /// Choose the guest base: the highest free gap below the engine module, reserved inaccessible.
-#[cfg(feature = "llasm")]
+#[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
 fn initialize_pointer_offset() -> Option<usize> {
     let mut info = std::mem::MaybeUninit::<libc::Dl_info>::zeroed();
     if unsafe {
@@ -73,6 +75,7 @@ fn initialize_pointer_offset() -> Option<usize> {
 }
 
 /// Free address ranges `[start, end)` between `start` and `limit`, given sorted used ranges.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn gaps(
     used: impl IntoIterator<Item = (u64, u64)>,
     start: u64,
@@ -98,9 +101,9 @@ pub(crate) fn gaps(
 /// Free guest address space and its largest run, as reported to the original memory checks.
 pub(crate) fn guest_space() -> Option<(u64, u64)> {
     let base = guest_base() as u64;
-    #[cfg(feature = "llasm")]
+    #[cfg(any(feature = "llasm", target_arch = "wasm32"))]
     let limit = base.checked_add(GUEST_WINDOW)?;
-    #[cfg(not(feature = "llasm"))]
+    #[cfg(not(any(feature = "llasm", target_arch = "wasm32")))]
     let limit = 0xe000_0000;
     let free = os::free_ranges(base.checked_add(0x2000_0000)?, limit)?;
     let total = free.iter().map(|(start, end)| end - start).sum();
@@ -114,18 +117,23 @@ pub(crate) fn guest_space() -> Option<(u64, u64)> {
 
 /// Map `size` bytes of read-write memory in the guest window.
 fn map_low(size: usize) -> Option<usize> {
-    let base = guest_base() as u64;
-    for (start, end) in os::free_ranges(base + LOW_START, base + GUEST_WINDOW)? {
-        let address = start.next_multiple_of(GRANULE);
-        if address
-            .checked_add(size as u64)
-            .is_some_and(|stop| stop <= end)
-            && os::map_at(address, size, true)
-        {
-            return Some(address as usize);
+    #[cfg(target_arch = "wasm32")]
+    return os::map_any(size);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let base = guest_base() as u64;
+        for (start, end) in os::free_ranges(base + LOW_START, base + GUEST_WINDOW)? {
+            let address = start.next_multiple_of(GRANULE);
+            if address
+                .checked_add(size as u64)
+                .is_some_and(|stop| stop <= end)
+                && os::map_at(address, size, true)
+            {
+                return Some(address as usize);
+            }
         }
+        None
     }
-    None
 }
 
 /// Decode a guest address. Zero is a null pointer, including with an offset base.
@@ -201,7 +209,7 @@ pub extern "C" fn rg_low_alloc(size: usize) -> *mut c_void {
         return std::ptr::null_mut();
     }
     let mut heap = HEAP.locked();
-    #[cfg(feature = "llasm")]
+    #[cfg(all(feature = "llasm", not(target_arch = "wasm32")))]
     if POINTER_OFFSET
         .get_or_init(initialize_pointer_offset)
         .is_none()

@@ -3,11 +3,11 @@
 //! (cpal). Without a device the mix still runs in real time and is discarded, so samples finish and
 //! the game waits on them as usual.
 use crate::Locked;
+use crate::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 /// The mix rate every sample and stream is converted to.
 pub const RATE: u32 = 44100;
@@ -286,7 +286,11 @@ fn mix(frames: usize, post: fn(&mut [u8])) -> Vec<i16> {
 /// The running output. Its thread owns the cpal stream (not `Send` on every system) or, without a
 /// device, mixes in real time into nothing; dropping the output stops that thread.
 pub struct Output {
+    #[cfg(not(target_arch = "wasm32"))]
     _stop: std::sync::mpsc::Sender<()>,
+    /// The browser plays the stream from its own callbacks; the page's thread owns it.
+    #[cfg(target_arch = "wasm32")]
+    _stream: Option<PageOwned<cpal::Stream>>,
     name: String,
 }
 
@@ -298,6 +302,31 @@ impl Output {
 
 /// Starts mixing into the default device, or silently when there is none. `post` runs on the audio
 /// thread after the samples are mixed.
+/// A value that stays on the page's only thread: wasm32-unknown-unknown has no threads.
+#[cfg(target_arch = "wasm32")]
+struct PageOwned<T>(#[allow(dead_code)] T);
+// SAFETY: this target runs everything on one thread, so the value is never sent or shared.
+#[cfg(target_arch = "wasm32")]
+unsafe impl<T> Send for PageOwned<T> {}
+
+#[cfg(target_arch = "wasm32")]
+pub fn open(post: fn(&mut [u8])) -> Output {
+    match device(post) {
+        Ok((stream, name)) => Output {
+            _stream: Some(PageOwned(stream)),
+            name,
+        },
+        Err(error) => {
+            crate::rg_log!("Browser audio failed: {error}; playing silently");
+            Output {
+                _stream: None,
+                name: "none (silent)".to_owned(),
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn open(post: fn(&mut [u8])) -> Output {
     use std::sync::mpsc::{RecvTimeoutError, channel};
     let (stop, stopped) = channel::<()>();

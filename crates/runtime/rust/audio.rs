@@ -28,6 +28,7 @@ struct Stream {
 #[derive(Default)]
 struct Audio {
     opened: bool,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     exit_registered: bool,
     observed: bool,
     started: bool,
@@ -119,7 +120,7 @@ impl Audio {
         }
         let count = data.len().min(262144 - self.captured);
         let result = (|| {
-            let mut file = std::fs::OpenOptions::new()
+            let mut file = crate::fs::OpenOptions::new()
                 .write(true)
                 .create(true)
                 .truncate(self.captured == 0)
@@ -231,6 +232,7 @@ impl Audio {
         }
         unsafe {
             (self.driver as *mut u32).write(0x52474155);
+            #[cfg(not(target_arch = "wasm32"))]
             if !self.exit_registered {
                 libc::atexit(rg_audio_close);
                 self.exit_registered = true;

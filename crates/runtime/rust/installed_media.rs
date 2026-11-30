@@ -4,8 +4,8 @@
 //! `game.gog` with its `game.ins` cue sheet, then for the original CD release the Redguard disc in a
 //! drive. Loose movie files in the game folder are found by `storage.rs` in every case.
 use crate::Locked;
+use crate::fs;
 use crate::rg_log;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -35,7 +35,7 @@ pub(crate) fn named(directory: &Path, names: &[&str]) -> Option<PathBuf> {
             names
                 .iter()
                 .any(|n| name.to_str().is_some_and(|s| s.eq_ignore_ascii_case(n)))
-                && entry.path().is_file()
+                && crate::is_file(entry.path())
         })
         .map(|entry| entry.path())
 }
@@ -53,7 +53,7 @@ fn cue_sheets(directory: &Path) -> Vec<(PathBuf, Vec<String>)> {
             path.extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("cue") || e.eq_ignore_ascii_case("ins"))
                 // A cue sheet is a few kilobytes; anything large is not one.
-                && path.metadata().is_ok_and(|m| m.is_file() && m.len() < 1 << 20)
+                && crate::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() < 1 << 20)
         })
         .filter_map(|path| {
             let files = crate::redbook::parse_cue(&fs::read_to_string(&path).ok()?)?;
@@ -85,7 +85,7 @@ struct Choice {
 /// What `--cd-image PATH` names: a folder with the disc's files (and perhaps a rip of it), a cue
 /// sheet and the data track it names first, or an image with a cue sheet beside it that names it.
 fn explicit(path: &Path) -> io::Result<Choice> {
-    if path.is_dir() {
+    if crate::fs::metadata(path).is_ok_and(|m| m.is_dir()) {
         return Ok(Choice {
             folder: Some(path.to_path_buf()),
             audio: cue_for(path, None),
@@ -138,7 +138,7 @@ fn gog(game: &Path) -> io::Result<Option<Choice>> {
                 e.file_name()
                     .to_str()
                     .is_some_and(|n| n.eq_ignore_ascii_case("game.gog"))
-                    && e.path().is_file()
+                    && crate::is_file(e.path())
             })
             .map(|e| e.path())
             .collect();
@@ -198,7 +198,7 @@ fn disc_candidates(letter: u8, game: &Path) -> Vec<PathBuf> {
             entries
                 .flatten()
                 .map(|entry| entry.path())
-                .filter(|path| path.is_dir())
+                .filter(|path| crate::fs::metadata(path).is_ok_and(|m| m.is_dir()))
                 .collect()
         })
         .unwrap_or_default();

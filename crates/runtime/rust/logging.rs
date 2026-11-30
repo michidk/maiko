@@ -1,13 +1,17 @@
 //! Per-run diagnostics. Native stdout/stderr and fatal writes share the log file.
 use crate::Locked;
+use crate::time::{Instant, SystemTime, UNIX_EPOCH};
+#[cfg(not(target_arch = "wasm32"))]
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{File, OpenOptions};
+use std::fs::File;
+#[cfg(not(target_arch = "wasm32"))]
+use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(not(target_arch = "wasm32"))]
 const KEPT_LOGS: usize = 7;
 struct Session {
     _file: File,
@@ -26,6 +30,26 @@ macro_rules! rg_log {
 }
 
 pub fn initialize() -> io::Result<PathBuf> {
+    // The page shows records in the browser's console; it has no log folder.
+    #[cfg(target_arch = "wasm32")]
+    {
+        std::panic::set_hook(Box::new(|info| {
+            crate::os::write_stderr(format!("event=panic {info}").as_bytes());
+        }));
+        crate::rg_log!(
+            "event=startup version={} revision={} os={} backend=llasm",
+            env!("CARGO_PKG_VERSION"),
+            env!("MAIKO_REVISION"),
+            os_version()
+        );
+        Ok(PathBuf::from("console"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    initialize_files()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn initialize_files() -> io::Result<PathBuf> {
     let preferred = std::env::var_os("MAIKO_LOG_DIR")
         .map(PathBuf::from)
         .map_or_else(maiko_launcher::settings::log_directory, Ok);
@@ -40,6 +64,7 @@ pub fn initialize() -> io::Result<PathBuf> {
 
 /// Initialize once, before game threads start. A directory override is useful
 /// for launch tools and subprocess fixtures; it never changes the game root.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn initialize_in(directory: &Path) -> io::Result<PathBuf> {
     if let Some(session) = SESSION.get() {
         return Ok(session.path.clone());
@@ -136,6 +161,11 @@ fn os_version() -> String {
     )
 }
 
+#[cfg(target_arch = "wasm32")]
+fn os_version() -> String {
+    crate::os::os_version()
+}
+
 #[cfg(windows)]
 fn os_version() -> String {
     use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
@@ -170,6 +200,8 @@ pub fn write(arguments: fmt::Arguments<'_>) {
         "time={now} elapsed_ms={elapsed} thread={:?} {arguments}\n",
         std::thread::current().id()
     );
+    #[cfg(target_arch = "wasm32")]
+    crate::os::write_console(record.as_bytes());
     let _ = io::stderr().write_all(record.as_bytes());
     if let Some(console) = SESSION.get().and_then(|session| session.console.as_ref()) {
         let _ = (&*console).write_all(record.as_bytes());
@@ -181,6 +213,8 @@ pub fn write(arguments: fmt::Arguments<'_>) {
 pub fn game_output(stderr: bool, data: &[u8]) -> io::Result<()> {
     let mut starts = RECORD.locked();
     let tagged = tag_game_lines(&mut starts[usize::from(stderr)], data);
+    #[cfg(target_arch = "wasm32")]
+    crate::os::write_console(&tagged);
     if stderr {
         io::stderr().write_all(&tagged)?;
     } else {
@@ -206,7 +240,8 @@ fn tag_game_lines(line_start: &mut bool, data: &[u8]) -> Vec<u8> {
     tagged
 }
 
-pub(crate) fn fatal_console(bytes: &[u8]) {
+pub(crate) fn fatal_console(#[allow(unused_variables)] bytes: &[u8]) {
+    #[cfg(not(target_arch = "wasm32"))]
     if let Some(console) = SESSION.get().and_then(|session| session.console.as_ref()) {
         crate::os::write_console(console, bytes);
     }

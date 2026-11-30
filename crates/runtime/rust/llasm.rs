@@ -382,9 +382,170 @@ pub unsafe extern "C" fn x86_mmx(
     }
 }
 
+/// C's `remquo`: the remainder of `x / y` rounded to the nearest quotient (ties to even) and the
+/// low three bits of that quotient with its sign. The x87 FPREM helper needs it, and the web target
+/// has no C math library. Every step is exact: `%` is fmod and each subtraction stays within a
+/// factor of two of its operands.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn remquo(x: f64, y: f64) -> (f64, i32) {
+    if !x.is_finite() || y.is_nan() || y == 0.0 {
+        return (f64::NAN, 0);
+    }
+    let divisor = y.abs();
+    let (mut rest, mut quotient) = (x.abs(), 0u32);
+    if (divisor * 8.0).is_finite() {
+        rest %= divisor * 8.0;
+        for bit in (0..3).rev() {
+            let step = divisor * f64::from(1u32 << bit);
+            if rest >= step {
+                rest -= step;
+                quotient |= 1 << bit;
+            }
+        }
+    } else {
+        rest %= divisor;
+    }
+    let half = divisor / 2.0;
+    if rest > half || (rest == half && quotient & 1 == 1) {
+        rest -= divisor;
+        quotient += 1;
+    }
+    let quotient = (quotient & 7) as i32;
+    let negative = (x < 0.0) != (y < 0.0);
+    (
+        if x.is_sign_negative() { -rest } else { rest },
+        if negative { -quotient } else { quotient },
+    )
+}
+
+/// C's `frexp`: `x` as a fraction in [0.5, 1) and a power of two.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn frexp(x: f64) -> (f64, i32) {
+    if x == 0.0 || !x.is_finite() {
+        return (x, 0);
+    }
+    let (value, adjust) = if x.abs() < f64::MIN_POSITIVE {
+        (x * f64::from_bits(0x4350_0000_0000_0000), -54)
+    } else {
+        (x, 0)
+    };
+    let bits = value.to_bits();
+    let exponent = ((bits >> 52) & 0x7ff) as i32;
+    (
+        f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)),
+        exponent - 1022 + adjust,
+    )
+}
+
+/// SR's x87 helpers take single-precision operands as a by-value union (`float_int`). The x86-64 and
+/// ARM64 C ABIs pass it in a register, as the translated code does, but the WebAssembly C ABI passes
+/// unions through a pointer. The web build compiles these helpers as `<name>_indirect` and these
+/// entry points give them the operand the way they expect it.
+#[cfg(target_arch = "wasm32")]
+mod float_operands {
+    use super::Cpu;
+    macro_rules! indirect {
+        ($($name:ident => $inner:ident),* $(,)?) => {
+            unsafe extern "C" {
+                $(fn $inner(cpu: *mut Cpu, operand: *const u32);)*
+            }
+            $(
+                /// # Safety
+                /// `cpu` is the live CPU state of the calling translated code.
+                #[unsafe(no_mangle)]
+                pub unsafe extern "C" fn $name(cpu: *mut Cpu, operand: u32) {
+                    unsafe { $inner(cpu, &operand) }
+                }
+            )*
+        };
+    }
+    indirect! {
+        x87_fadd_float => x87_fadd_float_indirect,
+        x87_fcom_float => x87_fcom_float_indirect,
+        x87_fcomp_float => x87_fcomp_float_indirect,
+        x87_fdiv_float => x87_fdiv_float_indirect,
+        x87_fdivr_float => x87_fdivr_float_indirect,
+        x87_fld_float => x87_fld_float_indirect,
+        x87_fmul_float => x87_fmul_float_indirect,
+        x87_fsub_float => x87_fsub_float_indirect,
+        x87_fsubr_float => x87_fsubr_float_indirect,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod math {
+    /// # Safety
+    /// `quotient` is writable.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn remquo(x: f64, y: f64, quotient: *mut i32) -> f64 {
+        let (rest, bits) = super::remquo(x, y);
+        unsafe { quotient.write(bits) };
+        rest
+    }
+    /// # Safety
+    /// `exponent` is writable.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn frexp(x: f64, exponent: *mut i32) -> f64 {
+        let (fraction, power) = super::frexp(x);
+        unsafe { exponent.write(power) };
+        fraction
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn math_helpers_match_the_c_library() {
+        let values = [
+            0.0,
+            -0.0,
+            1.0,
+            -1.0,
+            0.5,
+            2.5,
+            3.5,
+            -7.25,
+            1e-310,
+            -3e-320,
+            1e300,
+            -1e300,
+            123456.789,
+            std::f64::consts::PI,
+            1.5e-5,
+            4096.0,
+            -0.75,
+            10.0,
+            6.0,
+            1e15,
+        ];
+        unsafe extern "C" {
+            fn remquo(x: f64, y: f64, quotient: *mut i32) -> f64;
+            fn frexp(x: f64, exponent: *mut i32) -> f64;
+        }
+        for &x in &values {
+            let mut power = 0;
+            let fraction = unsafe { frexp(x, &mut power) };
+            assert_eq!(super::frexp(x), (fraction, power), "frexp({x})");
+            for &y in &values {
+                if y == 0.0 {
+                    continue;
+                }
+                let mut bits = 0;
+                let rest = unsafe { remquo(x, y, &mut bits) };
+                let (ours, our_bits) = super::remquo(x, y);
+                assert_eq!(ours.to_bits(), rest.to_bits(), "remquo({x}, {y})");
+                assert_eq!(our_bits & 7, bits & 7, "remquo({x}, {y}) quotient bits");
+                assert_eq!(
+                    our_bits.signum(),
+                    bits.signum() * i32::from(bits & 7 != 0),
+                    "remquo({x}, {y}) sign"
+                );
+            }
+        }
+    }
 
     #[cfg(target_arch = "x86_64")]
     #[test]

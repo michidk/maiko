@@ -68,7 +68,7 @@ impl Builder {
     pub fn prepare(&self) -> Result<JsValue, JsValue> {
         let mut files = self.kit.compiler_files();
         files.extend(
-            if self.kit.manifest.target == Target::Macos {
+            if matches!(self.kit.manifest.target, Target::Macos | Target::Web) {
                 crate::llasm::prepare_input(&self.input, self.options)
             } else {
                 prepare(&self.input, self.options)
@@ -80,13 +80,29 @@ impl Builder {
     pub fn finish(&self, files: JsValue) -> Result<JsValue, JsValue> {
         let files = from_js(files)?;
         to_js(
-            if self.kit.manifest.target == Target::Macos {
+            if self.kit.manifest.target == Target::Web {
+                crate::llasm::finish_web(files, Image::load(&self.input).map_err(error)?.build)
+            } else if self.kit.manifest.target == Target::Macos {
                 crate::llasm::finish(files, Image::load(&self.input).map_err(error)?.build)
             } else {
                 finish(&self.input, files)
             }
             .map_err(error)?,
         )
+    }
+    /// The web build: [`Builder::finish`] for the web backend. The Mac kit supplies its translator.
+    pub fn finish_web(&self, files: JsValue) -> Result<JsValue, JsValue> {
+        self.mac()?;
+        let build = Image::load(&self.input).map_err(error)?.build;
+        to_js(crate::llasm::finish_web(from_js(files)?, build).map_err(error)?)
+    }
+    /// The LLasm adapter source for the web backend.
+    pub fn web_adapter(&self) -> Result<Vec<u8>, JsValue> {
+        let source = String::from_utf8(self.asset("llasm.d")?)
+            .map_err(|_| error("Invalid LLasm adapter".into()))?;
+        Ok(crate::llasm::web_adapter(&source)
+            .map_err(error)?
+            .into_bytes())
     }
     pub fn tool(&self, name: &str) -> Result<Vec<u8>, JsValue> {
         if !self.kit.manifest.target.tools().contains(&name) {
@@ -99,14 +115,24 @@ impl Builder {
             .ok_or_else(|| error("Missing compiler tool".into()))
     }
     pub fn asset(&self, name: &str) -> Result<Vec<u8>, JsValue> {
-        if self.kit.manifest.target != Target::Macos || name != "llasm.d" {
+        if !matches!(self.kit.manifest.target, Target::Macos | Target::Web) || name != "llasm.d" {
             return Err(error("Unknown compiler asset".into()));
         }
-        self.kit
+        let source = self
+            .kit
             .files
             .get(&format!("tools/{name}"))
             .cloned()
-            .ok_or_else(|| error("Missing compiler asset".into()))
+            .ok_or_else(|| error("Missing compiler asset".into()))?;
+        if self.kit.manifest.target == Target::Web {
+            let source =
+                String::from_utf8(source).map_err(|_| error("Invalid LLasm adapter".into()))?;
+            Ok(crate::llasm::web_adapter(&source)
+                .map_err(error)?
+                .into_bytes())
+        } else {
+            Ok(source)
+        }
     }
     fn mac(&self) -> Result<(), JsValue> {
         if self.kit.manifest.target != Target::Macos {
@@ -122,6 +148,22 @@ impl Builder {
             .collect())
     }
     pub fn compilation(&self, arch: &str) -> Result<Array, JsValue> {
+        if self.kit.manifest.target == Target::Web {
+            let exports = self
+                .kit
+                .files
+                .get("support/link/exports.txt")
+                .ok_or_else(|| error("Missing browser exports".into()))?;
+            return Ok(crate::web::compilation(exports)
+                .map_err(error)?
+                .into_iter()
+                .map(|(tool, args, output)| {
+                    let command = command(args, output);
+                    command.unshift(&tool.into());
+                    JsValue::from(command)
+                })
+                .collect());
+        }
         self.mac()?;
         Ok(crate::macos::compilation(arch)
             .map_err(error)?
@@ -134,6 +176,9 @@ impl Builder {
             .collect())
     }
     pub fn linker_files(&self, arch: &str) -> Result<JsValue, JsValue> {
+        if self.kit.manifest.target == Target::Web {
+            return to_js(crate::link::files(&self.kit));
+        }
         to_js(crate::macos::linker_files(&self.kit, arch).map_err(error)?)
     }
     pub fn universal(&self, intel: &[u8], arm64: &[u8]) -> Result<Vec<u8>, JsValue> {
@@ -159,6 +204,51 @@ impl Builder {
     pub fn package(&self, executable: &[u8]) -> Result<Vec<u8>, JsValue> {
         self.kit.package(executable).map_err(error)
     }
+}
+
+#[wasm_bindgen]
+pub fn web_llvm(input: &[u8]) -> Result<Vec<u8>, JsValue> {
+    crate::web::llvm(input).map_err(error)
+}
+
+/// Generate bindings entirely in memory on the player's device.
+#[wasm_bindgen]
+pub fn web_bindings(input: &[u8]) -> Result<JsValue, JsValue> {
+    let mut bindgen = wasm_bindgen_cli_support::Bindgen::new();
+    bindgen
+        .input_bytes("maiko", input.to_vec())
+        .typescript(false);
+    bindgen
+        .web(true)
+        .map_err(|cause| error(cause.to_string()))?;
+    let mut output = bindgen
+        .generate_output()
+        .map_err(|cause| error(format!("{cause:#}")))?;
+    if let Some(import) = output
+        .wasm()
+        .imports
+        .iter()
+        .find(|import| import.module != "maiko" && import.module != "./maiko_bg.js")
+    {
+        return Err(error(format!(
+            "Unresolved browser runtime import: {}.{}",
+            import.module, import.name
+        )));
+    }
+    if output
+        .snippets()
+        .values()
+        .any(|snippets| !snippets.is_empty())
+        || !output.local_modules().is_empty()
+    {
+        return Err(error(
+            "The web runtime contains unsupported JavaScript snippets".into(),
+        ));
+    }
+    to_js(Files::from([
+        ("maiko.js".into(), output.js().as_bytes().to_vec()),
+        ("maiko_bg.wasm".into(), output.wasm_mut().emit_wasm()),
+    ]))
 }
 
 #[wasm_bindgen]

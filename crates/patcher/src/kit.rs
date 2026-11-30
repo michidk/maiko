@@ -22,6 +22,7 @@ pub enum Target {
     Linux,
     Windows,
     Macos,
+    Web,
 }
 impl Target {
     pub fn parse(value: &str) -> Result<Self> {
@@ -29,13 +30,15 @@ impl Target {
             "linux" => Ok(Self::Linux),
             "windows" => Ok(Self::Windows),
             "macos" => Ok(Self::Macos),
-            _ => Err("Target must be linux, windows or macos".into()),
+            "web" => Ok(Self::Web),
+            _ => Err("Target must be linux, windows, macos or web".into()),
         }
     }
     pub fn executable(self) -> &'static str {
         match self {
             Self::Linux | Self::Macos => "redguard-native",
             Self::Windows => "maiko.exe",
+            Self::Web => "maiko.wasm",
         }
     }
     pub fn assembly_format(self) -> &'static str {
@@ -43,12 +46,14 @@ impl Target {
             Self::Linux => "elf64",
             Self::Windows => "win64",
             Self::Macos => "macho64",
+            Self::Web => "wasm32",
         }
     }
     pub fn tools(self) -> &'static [&'static str] {
         match self {
             Self::Linux | Self::Windows => &["sr", "nasm", "lld"],
             Self::Macos => &["sr-llasm", "dmd", "opt", "llc", "lld"],
+            Self::Web => &["sr-llasm", "dmd", "llvm"],
         }
     }
 }
@@ -199,16 +204,18 @@ impl Kit {
                 return Err(format!("Missing linker input {name}"));
             }
         }
-        if target == Target::Macos {
+        if matches!(target, Target::Macos | Target::Web) {
             for name in ["tools/llasm.d", "tools/dlang.js"] {
                 if files
                     .get(name)
                     .and_then(|bytes| std::str::from_utf8(bytes).ok())
                     .is_none_or(str::is_empty)
                 {
-                    return Err(format!("Missing or invalid Mac compiler asset {name}"));
+                    return Err(format!("Missing or invalid LLVM compiler asset {name}"));
                 }
             }
+        }
+        if target == Target::Macos {
             for arch in crate::macos::ARCHITECTURES {
                 for name in crate::macos::linker_inputs(arch)? {
                     if !files.contains_key(&name) {
@@ -224,11 +231,13 @@ impl Kit {
         self.files
             .iter()
             .filter(|(name, _)| {
-                name.starts_with(if self.manifest.target == Target::Macos {
-                    "support/llasm/"
-                } else {
-                    "support/"
-                })
+                name.starts_with(
+                    if matches!(self.manifest.target, Target::Macos | Target::Web) {
+                        "support/llasm/"
+                    } else {
+                        "support/"
+                    },
+                )
             })
             .map(|(name, bytes)| {
                 (
@@ -347,6 +356,45 @@ mod tests {
             serde_json::to_vec(&manifest).unwrap(),
         );
         (zip(&files, None).unwrap(), executable)
+    }
+
+    #[test]
+    fn web_kit_requires_the_runtime_and_instruction_helpers() {
+        let (bytes, _) = macos_kit();
+        let mac = Kit::load(&bytes, Target::Macos).unwrap();
+        let mut files: Files = mac
+            .files
+            .into_iter()
+            .filter(|(name, _)| name.starts_with("tools/") || name == "runtime/LICENSES.txt")
+            .collect();
+        let archive = |files: &Files| {
+            let mut files = files.clone();
+            let manifest = Manifest {
+                format: FORMAT,
+                target: Target::Web,
+                revision: "test".into(),
+                files: files
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), hash(bytes)))
+                    .collect(),
+                package_files: vec!["LICENSES.txt".into()],
+            };
+            files.insert(
+                "manifest.json".into(),
+                serde_json::to_vec(&manifest).unwrap(),
+            );
+            zip(&files, None).unwrap()
+        };
+        assert!(Kit::load(&archive(&files), Target::Web).is_err());
+        files.insert("tools/llvm.wasm".into(), b"\0asm\x01\0\0\0".to_vec());
+        for name in crate::web::linker_inputs() {
+            files.insert(name, b"game-free runtime input".to_vec());
+        }
+        let bytes = archive(&files);
+        assert!(Kit::load(&bytes, Target::Web).is_ok());
+        assert!(Kit::load(&bytes, Target::Macos).is_err());
+        files.remove("support/link/llasm_float.o");
+        assert!(Kit::load(&archive(&files), Target::Web).is_err());
     }
 
     #[test]

@@ -13,3 +13,8 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+
+# The web build needs rustyglide's waiter hook (feat/web-waiter, based on the pinned 0.2.1). Replace
+# with the crates.io release that contains it.
+[patch.crates-io]
+rustyglide = { git = "https://github.com/michidk/rustyglide", rev = "65139c56911c97bf7f3d86b5b383b20e02617d1e" }

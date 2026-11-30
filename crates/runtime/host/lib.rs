@@ -326,6 +326,9 @@ pub unsafe extern "C" fn rg_host_service(service: u32, frame: *mut GuestFrame) {
             }
             23 => {
                 maiko_glide::flush();
+                // Keyboard waits do not swap frames. Let browser tasks deliver the next key.
+                #[cfg(target_arch = "wasm32")]
+                rg_bios_refresh();
                 return;
             }
             26 => return,
@@ -559,6 +562,20 @@ unsafe fn blocked(service: u32, f: &GuestFrame) -> ! {
         rg_host_exit(2);
         std::process::abort();
     }
+}
+/// The page's entry point (`web/play.js`), run as a JavaScript Promise Integration export so the
+/// game can wait for the browser. Returns the game's exit status.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn maiko_main() -> c_int {
+    let arguments: Vec<std::ffi::CString> = std::iter::once("redguard".to_owned())
+        .chain(maiko_runtime::arguments())
+        .filter_map(|argument| std::ffi::CString::new(argument).ok())
+        .collect();
+    let pointers: Vec<*const c_char> = arguments.iter().map(|argument| argument.as_ptr()).collect();
+    maiko_runtime::run_game(|| unsafe {
+        rg_native_main(pointers.len() as c_int, pointers.as_ptr())
+    })
 }
 /// # Safety
 /// The linker must provide the translated image and entry trampoline. Called

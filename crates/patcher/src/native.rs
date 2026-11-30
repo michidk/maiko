@@ -65,6 +65,9 @@ pub struct BuildOptions<'a> {
 }
 
 pub fn build(options: BuildOptions<'_>) -> Result<()> {
+    if options.target == Target::Web {
+        return Err("Use the website's Browser option to build and play in the browser".into());
+    }
     if options.target == Target::Macos {
         return Err("Use the browser builder for Mac packages, or follow platforms/macos/README.md for a local source build".into());
     }

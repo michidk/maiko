@@ -129,7 +129,7 @@ fn validate(path: &Path) -> io::Result<()> {
     unsafe {
         rg_exe_variant = 0;
     }
-    let mut file = std::fs::File::open(path)?;
+    let mut file = crate::fs::File::open(path)?;
     let mut digest = Sha256::new();
     let mut buffer = [0; 16384];
     loop {
@@ -163,7 +163,7 @@ fn validate(path: &Path) -> io::Result<()> {
 fn adjacent_game(directory: &Path) -> Option<PathBuf> {
     [directory.join("game"), directory.to_path_buf()]
         .into_iter()
-        .find(|candidate| candidate.join("RGFX.EXE").is_file())
+        .find(|candidate| crate::is_file(candidate.join("RGFX.EXE")))
 }
 
 fn select(selection: Selection) -> io::Result<()> {
@@ -176,7 +176,11 @@ fn select(selection: Selection) -> io::Result<()> {
     } else if selection.choose {
         choose()?
     } else {
+        #[cfg(not(target_arch = "wasm32"))]
         let executable = std::env::current_exe()?;
+        // The page mounts the player's game folder; there is no program folder.
+        #[cfg(target_arch = "wasm32")]
+        let executable = PathBuf::from("/maiko/redguard");
         let program = executable.parent().ok_or_else(storage::absent)?;
         let found = adjacent_game(program)
             .or_else(crate::os::default_game)
@@ -225,7 +229,7 @@ fn select(selection: Selection) -> io::Result<()> {
             .as_ref()
             .ok_or_else(storage::absent)?
             .resolved(&format!("C:\\SAVEGAME\\SAVEGAME.{slot:03}\\SAVEGAME.SAV"));
-        if !save.is_ok_and(|save| save.is_file()) {
+        if !save.is_ok_and(crate::is_file) {
             rg_log!("Save slot {slot} not found: SAVEGAME\\SAVEGAME.{slot:03}\\SAVEGAME.SAV");
             return Err(storage::absent());
         }
@@ -244,11 +248,11 @@ fn select(selection: Selection) -> io::Result<()> {
         .locked()
         .as_ref()
         .and_then(|root| root.resolved("C:\\SYSTEM.INI").ok())
-        .and_then(|path| std::fs::read(path).ok())
+        .and_then(|path| crate::fs::read(path).ok())
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .unwrap_or_default();
     crate::installed_media::select(selection.media.as_deref(), &game, &system_ini)?;
-    std::env::set_current_dir(&game)?;
+    crate::set_current_dir(&game)?;
     rg_log!("Verified original game directory: {}", game.display());
     Ok(())
 }
@@ -302,13 +306,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path();
         assert_eq!(adjacent_game(directory), None);
-        std::fs::write(directory.join("RGFX.EXE"), b"adjacent").unwrap();
+        crate::fs::write(directory.join("RGFX.EXE"), b"adjacent").unwrap();
         assert_eq!(adjacent_game(directory), Some(directory.to_path_buf()));
-        std::fs::create_dir(directory.join("game")).unwrap();
-        std::fs::write(directory.join("game/RGFX.EXE"), b"bundled").unwrap();
+        crate::fs::create_dir(directory.join("game")).unwrap();
+        crate::fs::write(directory.join("game/RGFX.EXE"), b"bundled").unwrap();
         assert_eq!(adjacent_game(directory), Some(directory.join("game")));
-        std::fs::remove_file(directory.join("game/RGFX.EXE")).unwrap();
-        std::fs::create_dir(directory.join("game/RGFX.EXE")).unwrap();
+        crate::fs::remove_file(directory.join("game/RGFX.EXE")).unwrap();
+        crate::fs::create_dir(directory.join("game/RGFX.EXE")).unwrap();
         assert_eq!(adjacent_game(directory), Some(directory.to_path_buf()));
     }
 

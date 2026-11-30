@@ -6,6 +6,8 @@ mod linux;
 mod macos;
 #[cfg(unix)]
 mod unix;
+#[cfg(target_arch = "wasm32")]
+mod web;
 #[cfg(windows)]
 mod windows;
 #[cfg(target_os = "linux")]
@@ -14,5 +16,9 @@ pub(crate) use linux::*;
 pub(crate) use macos::*;
 #[cfg(unix)]
 pub(crate) use unix::*;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use web::*;
+#[cfg(target_arch = "wasm32")]
+pub use web::{arguments, breathe, run_game, wait};
 #[cfg(windows)]
 pub(crate) use windows::*;

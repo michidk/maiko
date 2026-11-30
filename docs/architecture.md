@@ -23,7 +23,7 @@ Game data is read-only: `cap-std` confines writes to the files the original game
 - `crates/`: the Rust crates. `crates/runtime/` also holds the interface headers and the CPU backend startup glue (`*.h`, `*.inc`, `*.asm`); `crates/runtime/rust/os/` has the compile-time host OS implementations for Linux, Windows and macOS, with common POSIX operations under `unix/`.
 - `metadata/`: the translation tables. `image/` describes the original executable, `native/` and `llasm/` hold the patches for the native (Windows, Linux) and LLasm (macOS) backends, and `build5/` maps build 1.0 addresses to build 5.0 for that executable (`crates/patcher/src/image.rs`).
 - `platforms/linux/`, `platforms/windows/` and `platforms/macos/`: platform build scripts, launchers, native headers and development container definitions.
-- `web/`: the static website and browser builder.
+- `web/`: the static website and browser builder; `web/play/` is the page that runs the web build ([web.md](web.md)).
 - `tools/`: shared build and packaging support.
 - `tests/`: independent fixtures, interface checks and runtime checks.
 - `patches/`: documented changes to licensed upstream dependencies.
@@ -46,6 +46,8 @@ to already opened capability directories. OS rename helpers receive those
 opened directories and preserve the no-overwrite contract. Crash reports use a
 shared fixed-size buffer; native handlers and context decoding live under `os/`
 and retain their allocation-free, lock-free fatal path.
+
+The web build uses `os/web/`: the page supplies files, clock and waiting through imports (`web/play/host.js`), and `crate::fs` maps the runtime's file access onto it.
 
 CPU translation is independent of host OS. Shared native assembly and ABI files
 stay in `crates/runtime/`; `crates/runtime/host/llasm.rs` and `crates/runtime/rust/llasm.rs` implement

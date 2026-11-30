@@ -2,6 +2,7 @@
 //! Guest pointer-bearing structures are read from guest memory into native values.
 use maiko_runtime::memory::{guest_address, guest_ptr};
 use maiko_runtime::rg_log;
+use maiko_runtime::time::{Duration, Instant};
 use maiko_runtime::{
     guest::GuestFrame,
     input::{self, overlay, rg_input_pump, rg_input_window},
@@ -12,7 +13,6 @@ use rustyglide::types::*;
 use rustyglide::{Blend, Glide, GrVertex, LockInfo, PresentFrame, Settings, Target};
 use std::cell::RefCell;
 use std::io::Write;
-use std::time::{Duration, Instant};
 
 #[derive(Default)]
 struct Lock {
@@ -36,6 +36,15 @@ struct Bridge {
     /// The game's last grTexClampMode arguments.
     clamp: [u32; 3],
     movie: bool,
+}
+/// Waits for a GPU future by handing control to the page between polls: the browser settles WebGPU
+/// promises only while it runs.
+#[cfg(target_arch = "wasm32")]
+fn page_waiter(mut task: std::pin::Pin<&mut dyn std::future::Future<Output = ()>>) {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    while task.as_mut().poll(&mut context).is_pending() {
+        maiko_runtime::wait(false);
+    }
 }
 /// Glide's GR_TEXTURECLAMP_CLAMP.
 const CLAMP: u32 = 1;
@@ -68,8 +77,29 @@ impl Bridge {
     /// them too fast, so never swap more often than 60 times per second.
     fn pace_swap(&mut self) {
         const FRAME: Duration = Duration::from_micros(16_667);
+        // In a browser the swap is where the game hands control back to the page: it waits for the
+        // next display refresh, and for another on displays faster than 60 Hz.
+        #[cfg(target_arch = "wasm32")]
+        {
+            loop {
+                maiko_runtime::wait(true);
+                let now = Instant::now();
+                if self
+                    .last_swap
+                    .is_none_or(|last| now >= last + FRAME - Duration::from_millis(2))
+                {
+                    self.last_swap = Some(now);
+                    return;
+                }
+            }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pace_native(FRAME);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn pace_native(&mut self, frame: Duration) {
         if let Some(last) = self.last_swap {
-            let target = last + FRAME;
+            let target = last + frame;
             if let Some(wait) = target.checked_duration_since(Instant::now()) {
                 if wait > Duration::from_millis(2) {
                     std::thread::sleep(wait - Duration::from_millis(1));
@@ -265,6 +295,8 @@ impl Bridge {
             return 0;
         };
         self.drawable = size;
+        #[cfg(target_arch = "wasm32")]
+        rustyglide::set_waiter(page_waiter);
         let target = Target::Window {
             window,
             display,
@@ -423,7 +455,10 @@ impl Bridge {
                     }
                     self.capture();
                     self.log_flat_frame();
-                    if maiko_runtime::crash::frame_presented() {
+                    // Crash reports keep a recent frame; the page writes none, and reading the
+                    // frame back stalls a browser's GPU.
+                    if maiko_runtime::crash::frame_presented() && cfg!(not(target_arch = "wasm32"))
+                    {
                         self.snapshot();
                     }
                     self.follow_window_size();

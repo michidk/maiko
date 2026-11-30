@@ -1,7 +1,7 @@
 //! In-game overlay drawn over the finished Glide frame, toggled with the backtick key.
 //! While it is open the game receives no keyboard, mouse or controller input.
+use crate::time::Instant;
 use std::cell::RefCell;
-use std::time::Instant;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 

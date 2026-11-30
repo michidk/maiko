@@ -14,6 +14,7 @@ For a runnable package from your own installation, use the [client-side browser 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo clippy -p maiko-host --features llasm --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
 sh tests/check_portable.sh
 python3 tests/check_patch_tables.py
