@@ -17,7 +17,11 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     scrollTop = 0;
     clientHeight = 100;
     classList = { toggle() {}, add() {}, remove() {} };
-    removeAttribute() {}
+    attributes = new Map();
+    open = false;
+    setAttribute(name, value) { this.attributes.set(name, value); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
+    removeAttribute(name) { this.attributes.delete(name); }
     focus() {}
     scrollIntoView() {}
     clicks = 0;
@@ -60,6 +64,10 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     expect(element('#macos-instructions').hidden).toBe(false);
     expect(element('#executable').disabled).toBe(false);
     expect(element('#build').disabled).toBe(true);
+    expect(element('#download').hidden).toBe(false);
+    expect(element('#download').getAttribute('aria-disabled')).toBe('true');
+    expect(element('#result-title').textContent).toBe('Download');
+    expect(html.indexOf('id="log-panel"')).toBeLessThan(html.indexOf('id="result-step"'));
     let reads = 0;
     element('#executable').files = [{ size: 4, async arrayBuffer() { reads++; return new ArrayBuffer(4); } }];
     element('#executable').dispatchEvent(new Event('change'));
@@ -72,6 +80,10 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     workers[0].onmessage({ data: { kind: 'progress', message: 'Optimizing the Mac engine…' } });
     expect(element('#log').textContent).toContain('Optimizing the Mac engine…');
     expect(element('#log-panel').hidden).toBe(false);
+    expect(element('#log-panel').open).toBe(true);
+    element('#log-panel').open = false;
+    workers[0].onmessage({ data: { kind: 'progress', message: 'Linking the Mac engine…' } });
+    expect(element('#log-panel').open).toBe(false);
     expect(element('#cancel').hidden).toBe(false);
     expect(element('#executable').disabled).toBe(true);
     element('#cancel').dispatchEvent(new Event('click'));
@@ -83,10 +95,15 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     expect(element('#download').hidden).toBe(false);
     expect(element('#download').download).toBe('maiko-macos.zip');
     expect(element('#download').clicks).toBe(1);
+    expect(element('#download').getAttribute('aria-disabled')).toBe('false');
+    expect(element('#result-title').textContent).toBe('Download');
+    expect(element('#log-panel').open).toBe(false);
     expect(element('#status').textContent).toContain('Your package is ready.');
     for (const radio of radios) radio.checked = radio.value === 'windows';
     element('#platforms').dispatchEvent(new Event('change'));
-    expect(element('#download').hidden).toBe(true);
+    expect(element('#download').hidden).toBe(false);
+    expect(element('#download').getAttribute('aria-disabled')).toBe('true');
+    expect(element('#result-step').getAttribute('aria-disabled')).toBe('true');
     expect(element('#macos-instructions').hidden).toBe(true);
     expect(element('#browser-instructions').hidden).toBe(false);
     expect(element('#build').disabled).toBe(false);
@@ -143,11 +160,17 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     workers[2].onmessage({ data: { kind: 'web-complete', files: { 'maiko.js': new Uint8Array(), 'maiko_bg.wasm': new Uint8Array() } } });
     expect(element('#play').hidden).toBe(false);
     expect(element('#download').hidden).toBe(true);
-    expect(element('#build').hidden).toBe(true);
+    expect(element('#build').hidden).toBe(false);
+    expect(element('#play').disabled).toBe(false);
+    expect(element('#result-title').textContent).toBe('Play');
+    expect(element('#result-step').getAttribute('aria-disabled')).toBe('false');
+    expect(element('#log-panel').open).toBe(false);
     expect(element('#status').textContent).toContain('Click Play Redguard');
     element('#v5-fixes').checked = true;
     element('#v5-fixes').dispatchEvent(new Event('change'));
-    expect(element('#play').hidden).toBe(true);
+    expect(element('#play').hidden).toBe(false);
+    expect(element('#play').disabled).toBe(true);
+    expect(element('#result-step').getAttribute('aria-disabled')).toBe('true');
     expect(element('#build').hidden).toBe(false);
     expect(element('#build').disabled).toBe(false);
     for (const radio of radios) radio.checked = radio.value === 'windows';
@@ -165,6 +188,8 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
     workers[3].onerror({ message: '' });
     expect(workers[3].terminated).toBe(true);
     expect(element('#status').textContent).toBe('Build failed.');
+    expect(element('#log-panel').open).toBe(true);
+    expect(element('#result-step').getAttribute('aria-disabled')).toBe('true');
     expect(element('#log').textContent).toContain('could not load or run its build tools');
     expect(element('#log').textContent).not.toContain('reload the page');
     expect(element('#build').disabled).toBe(false);

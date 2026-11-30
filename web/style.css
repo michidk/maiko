@@ -193,7 +193,7 @@ button, .download {
 }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .secondary { background: transparent; color: var(--parchment-light); }
-button:not(:disabled):hover, .download:hover { background: var(--parchment-light); color: var(--burgundy-dark); }
+button:not(:disabled):hover, .download:not([aria-disabled="true"]):hover { background: var(--parchment-light); color: var(--burgundy-dark); }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 4px; }
 header :focus-visible, .builder :focus-visible { outline-color: var(--gold-light); }
 .builder .platform input:focus-visible { outline-color: var(--burgundy); }
@@ -213,8 +213,12 @@ pre {
   overflow: auto;
 }
 #log-panel { margin-top: 20px; }
-.log-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.log-bar span { font-weight: 600; }
+.log-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+#log-panel summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.result-step[aria-disabled="true"] { opacity: .55; }
+.result-step[aria-disabled="true"] button, .download[aria-disabled="true"] { opacity: 1; background: #b9b3aa; border-color: #b9b3aa; color: #413c38; cursor: not-allowed; }
+.download[aria-disabled="true"] { pointer-events: none; }
+.result-step .actions { margin-top: 16px; }
 .log-bar button { padding: 6px 14px; font-size: 1rem; }
 #log-panel pre { margin-top: 8px; }
 .instructions ol { padding-left: 1.2em; }

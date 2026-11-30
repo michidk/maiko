@@ -41,7 +41,6 @@ document.querySelector('#detection').textContent = detected
 function resetDownload() {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = null;
-  download.hidden = true;
   download.removeAttribute('href');
 }
 function controls() {
@@ -78,10 +77,17 @@ function controls() {
       ? `Found ${chosen.webkitRelativePath || chosen.name}. Maiko will build from this executable and read the game data from your selected folder. For music and movies, include game.gog and game.ins in your selection too. You can choose another folder below.`
       : 'Choose your GOG installation folder, including Redguard and the game.gog and game.ins files for music and movies. You can also choose a Redguard folder containing RGFX.EXE and the game data. Nothing is uploaded.'
     : 'It is in your Redguard installation folder. Maiko accepts the GOG and CD builds of this file and build 5.0 from the 1998 demo.';
-  document.querySelector('#build-title').textContent = web ? 'Build and play' : 'Build and download';
+  document.querySelector('#build-title').textContent = 'Build';
+  document.querySelector('#result-title').textContent = web ? 'Play' : 'Download';
+  const ready = !busy && (web ? compiledGame !== null : downloadUrl !== null);
+  document.querySelector('#result-step').setAttribute('aria-disabled', String(!ready));
+  download.hidden = web;
+  download.setAttribute('aria-disabled', String(!ready));
+  download.tabIndex = ready && !web ? 0 : -1;
   build.textContent = web ? 'Build browser game' : 'Build package';
-  build.hidden = web && compiledGame !== null;
-  play.hidden = !web || compiledGame === null;
+  build.hidden = false;
+  play.hidden = !web;
+  play.disabled = !ready;
   folder.disabled = busy;
   file.disabled = busy;
   v5Fixes.disabled = busy;
@@ -105,12 +111,14 @@ function stop() { worker?.terminate(); worker = null; controls(); }
 function logLine(text) {
   const following = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
   log.textContent += (log.textContent ? '\n' : '') + text;
+  if (logPanel.hidden) logPanel.open = true;
   logPanel.hidden = false;
   if (following) log.scrollTop = log.scrollHeight;
 }
 function clearLog() {
   log.textContent = '';
   logPanel.hidden = true;
+  logPanel.open = false;
   copyLog.textContent = 'Copy log';
 }
 function progressLine(message) {
@@ -121,6 +129,7 @@ function failure(message) {
   stop();
   status.textContent = 'Build failed.';
   logLine(`Build failed.\n${message}`);
+  logPanel.open = true;
   log.scrollTop = log.scrollHeight;
   logPanel.scrollIntoView({ block: 'nearest' });
 }
@@ -141,6 +150,7 @@ async function copyTheLog() {
   setTimeout(() => { copyLog.textContent = 'Copy log'; }, 2000);
 }
 copyLog.addEventListener('click', copyTheLog);
+download.addEventListener('click', event => { if (!downloadUrl || worker) event.preventDefault(); });
 // The size and the version stamp at the end of the file are read locally; nothing is sent anywhere.
 async function describe(chosen) {
   const size = `${(chosen.size / 1024 / 1024).toFixed(1)} MB`;
@@ -196,6 +206,7 @@ build.addEventListener('click', async () => {
   const target = selectedTarget();
   if (!input || !target || (target === 'web' && (!webKitReady || missingWeb.length))) return;
   resetDownload();
+  compiledGame = null;
   clearLog();
   if (input.size > 32 * 1024 * 1024) { failure('RGFX.EXE must be smaller than 32 MiB. Select the executable rather than an archive or disc image.'); return; }
   if (typeof WebAssembly === 'undefined' || typeof Worker === 'undefined') { failure(`Your browser needs WebAssembly and module workers. ${target === 'web' ? 'Use a current desktop Chrome or Edge.' : 'Use a current desktop browser or the Rust CLI.'}`); return; }
@@ -234,15 +245,16 @@ build.addEventListener('click', async () => {
         compiledGame = data.files;
         stop();
         progressLine('Your browser game is ready. Click Play Redguard to start.');
+        logPanel.open = false;
         play.focus();
       }
       else if (data.kind === 'complete') {
         downloadUrl = URL.createObjectURL(new Blob([data.buffer], { type: 'application/zip' }));
         download.href = downloadUrl;
         download.download = `maiko-${target}.zip`;
-        download.hidden = false;
         stop();
         progressLine('Your package is ready. The download starts now; use the link if it does not.');
+        logPanel.open = false;
         download.focus();
         download.click();
       }
