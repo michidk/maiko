@@ -11,8 +11,8 @@ const MAX_ENTRY: u64 = 256 * 1024 * 1024;
 /// The largest kit archive the builders read.
 pub const MAX_KIT_FILE: u64 = 768 * 1024 * 1024;
 /// The launcher executables a runtime kit may carry (Windows; Linux and macOS).
-// shortcut: v1.0.2 Windows kits name the launcher maiko.exe; drop it after the next release.
-pub const LAUNCHERS: [&str; 3] = ["maiko-launcher.exe", "maiko.exe", "maiko"];
+// shortcut: accept launcher names from older Windows kits until they are retired.
+pub const LAUNCHERS: [&str; 4] = ["launcher.exe", "maiko-launcher.exe", "maiko.exe", "maiko"];
 /// Format 2 kits carry link inputs instead of a prebuilt executable template.
 pub const FORMAT: u32 = 2;
 
@@ -35,7 +35,7 @@ impl Target {
     pub fn executable(self) -> &'static str {
         match self {
             Self::Linux | Self::Macos => "redguard-native",
-            Self::Windows => "redguard-native.exe",
+            Self::Windows => "maiko.exe",
         }
     }
     pub fn assembly_format(self) -> &'static str {
@@ -251,8 +251,10 @@ impl Kit {
             if name == "LICENSES.txt" {
                 continue;
             }
-            let destination = if target == Target::Windows && name == "maiko.exe" {
-                "maiko-launcher.exe"
+            let destination = if target == Target::Windows
+                && matches!(name.as_str(), "maiko.exe" | "maiko-launcher.exe")
+            {
+                "launcher.exe"
             } else {
                 name
             };
@@ -272,7 +274,7 @@ mod tests {
 
     #[test]
     fn windows_package_renames_the_launcher_and_omits_licence_notices() {
-        for launcher in ["maiko.exe", "maiko-launcher.exe"] {
+        for launcher in ["launcher.exe", "maiko.exe", "maiko-launcher.exe"] {
             let runtime = Files::from([
                 (launcher.into(), b"launcher".to_vec()),
                 ("README.txt".into(), b"Instructions".to_vec()),
@@ -295,9 +297,9 @@ mod tests {
             assert_eq!(
                 package,
                 Files::from([
-                    ("maiko-launcher.exe".into(), b"launcher".to_vec()),
+                    ("launcher.exe".into(), b"launcher".to_vec()),
                     ("README.txt".into(), b"Instructions".to_vec()),
-                    ("redguard-native.exe".into(), b"game".to_vec()),
+                    ("maiko.exe".into(), b"game".to_vec()),
                 ])
             );
         }

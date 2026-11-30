@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 /// The game executable the launcher starts, beside the launcher itself.
 pub const GAME: &str = if cfg!(windows) {
-    "redguard-native.exe"
+    "maiko.exe"
 } else {
     "redguard-native"
 };
