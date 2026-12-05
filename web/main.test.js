@@ -152,7 +152,7 @@ test(`desktop builds and browser kit availability (${hasWebKit ? 'published' : '
       return;
     }
     expect(element('#build').disabled).toBe(false);
-    expect(element('#build').textContent).toBe('Build browser game');
+    expect(element('#build').textContent).toBe('Build');
     element('#build').dispatchEvent(new Event('click'));
     await Bun.sleep(0);
     expect(workers[2].message.target).toBe('web');

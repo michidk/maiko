@@ -84,7 +84,7 @@ function controls() {
   download.hidden = web;
   download.setAttribute('aria-disabled', String(!ready));
   download.tabIndex = ready && !web ? 0 : -1;
-  build.textContent = web ? 'Build browser game' : 'Build package';
+  build.textContent = web ? 'Build' : 'Build package';
   build.hidden = false;
   play.hidden = !web;
   play.disabled = !ready;
