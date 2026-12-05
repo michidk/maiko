@@ -1,14 +1,64 @@
 name: Deploy browser builder
-# Releases deploy the site with their own kits. This redeploys main against the latest release's kits.
+# Native kits come from the release; browser play uses a kit built from this source.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
+  kits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: '1.95.0'
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: web
+      - name: Fetch the pinned instruction-helper sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: M-HT/SR
+          ref: ac690ddf3010bc3d2c875cb1b5e8da4f53a8d5b3
+          path: .cache/sr
+          persist-credentials: false
+      - name: Download and verify the released native kits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .cache/site-kits
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir .cache/site-kits \
+            --pattern SHA256SUMS \
+            --pattern maiko-runtime-kit-linux.zip \
+            --pattern maiko-runtime-kit-windows.zip \
+            --pattern maiko-runtime-kit-macos.zip
+          cd .cache/site-kits
+          for target in linux windows macos; do
+            awk -v file="maiko-runtime-kit-$target.zip" '$2 == file || $2 == "*" file' SHA256SUMS | sha256sum --check --strict
+          done
+      - name: Build the browser kit from the deployed source
+        run: |
+          cargo run --locked --release -p maiko-patcher --bin maiko-kit -- \
+            export-web .cache/site-kits/maiko-runtime-kit-macos.zip "$GITHUB_SHA" .cache/site-kits/maiko-runtime-kit-web.zip
+          cd .cache/site-kits
+          sha256sum maiko-runtime-kit-*.zip > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pages-kits
+          path: .cache/site-kits
+          if-no-files-found: error
   web:
+    needs: kits
     uses: ./.github/workflows/web.yml
+    with:
+      kits_artifact: pages-kits
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: [verify, web]
