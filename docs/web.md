@@ -2,7 +2,7 @@
 
 The web build runs the translated game as WebAssembly in a browser tab, with the same Rust runtime as the native builds: rustyglide draws through WebGPU, cpal plays through Web Audio and winit reads the page's keyboard and mouse. The player chooses their own game folder on the page; nothing is uploaded and nothing from the game is hosted.
 
-This is a preview. Choose **Browser** in the website's platform selector, choose your Redguard installation folder, then click **Build browser game**. Once the build finishes, click **Play Redguard**. Translation, compilation and linking run on your device; the server supplies only game-free tools and runtime inputs. The first build can take a few minutes. Keep the tab open until Play becomes available.
+This is a preview. Choose **Browser** in the website's platform selector, choose your Redguard installation folder, then click **Build**. Once the build finishes, click **Play Redguard**. Translation, compilation and linking run on your device; the server supplies only game-free tools and runtime inputs. The first build can take a few minutes. Keep the tab open until Play becomes available.
 
 The generated game is cached in this browser's private storage. Choosing the folder again reuses a build only when the executable, runtime kit, builder version and version 5 option match. Clearing site data removes the cached build and browser saves. The original installation is read-only.
 
