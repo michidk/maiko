@@ -117,3 +117,36 @@ test('a compressed whole-file response uses decoded bytes rather than compressed
     expect(await downloadAsset('/kit.zip', 'Tools', () => {})).toEqual(bytes);
   } finally { globalThis.fetch = original; }
 });
+
+test('compressed range responses restart as full-file requests before comparing decoded sizes', async () => {
+  const original = globalThis.fetch;
+  const bytes = new TextEncoder().encode('{"web":{"sha256":"decoded runtime index"}}');
+  const requests = [];
+  globalThis.fetch = async (_, { headers }) => {
+    requests.push(headers.Range);
+    // As on Pages, Fetch exposes decoded JSON while range and length describe gzip bytes.
+    return new Response(bytes, headers.Range
+      ? { status: 206, headers: { 'content-encoding': 'gzip', 'content-length': '24', 'content-range': 'bytes 0-23/24' } }
+      : { headers: { 'content-encoding': 'gzip', 'content-length': '24' } });
+  };
+  try {
+    expect(await downloadAsset('/kits.json', 'Runtime index', () => {})).toEqual(bytes);
+    expect(requests).toEqual(['bytes=0-4194303', undefined]);
+  } finally { globalThis.fetch = original; }
+});
+
+test('compression appearing after a completed range restarts the whole file without mixing offsets', async () => {
+  const original = globalThis.fetch;
+  const bytes = new TextEncoder().encode('0123456789');
+  const requests = [];
+  globalThis.fetch = async (_, { headers }) => {
+    requests.push(headers.Range);
+    if (requests.length === 1) return new Response(bytes.slice(0, 4), { status: 206, headers: { 'content-range': 'bytes 0-3/10' } });
+    if (headers.Range) return new Response(bytes.slice(4), { status: 206, headers: { 'content-encoding': 'gzip', 'content-range': 'bytes 4-7/12' } });
+    return new Response(bytes);
+  };
+  try {
+    expect(await downloadAsset('/kit.zip', 'Tools', () => {}, { chunkSize: 4 })).toEqual(bytes);
+    expect(requests).toEqual(['bytes=0-3', 'bytes=4-7', undefined]);
+  } finally { globalThis.fetch = original; }
+});

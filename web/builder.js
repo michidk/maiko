@@ -4,6 +4,7 @@ export async function downloadAsset(url, label, stage, { timeoutMs = 60000, atte
   const parts = [];
   let received = 0;
   let total;
+  let useRanges = true;
   stage(`${label}…`);
   while (total === undefined || received < total) {
     let part;
@@ -24,16 +25,23 @@ export async function downloadAsset(url, label, stage, { timeoutMs = 60000, atte
         part = await Promise.race([timeout, (async () => {
           const response = await fetch(url, {
             cache: 'no-cache', signal: controller.signal,
-            headers: { Range: `bytes=${received}-${received + chunkSize - 1}` },
+            headers: useRanges ? { Range: `bytes=${received}-${received + chunkSize - 1}` } : {},
           });
           if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { retryable: response.status >= 500 || response.status === 408 || response.status === 429 });
           const range = response.headers.get('content-range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
           const ranged = response.status === 206;
+          const encoded = response.headers.get('content-encoding');
+          // Range offsets describe the encoded representation, but Fetch exposes decoded bytes.
+          // Restart without Range so compressed responses never use decoded offsets to resume.
+          if (ranged && encoded && encoded !== 'identity') {
+            if (!useRanges) throw Object.assign(new Error('The server returned a compressed partial response to a full-file request'), { retryable: false });
+            controller.abort();
+            return { restartWithoutRange: true };
+          }
           if (ranged && (!range || Number(range[1]) !== received || Number(range[2]) < received || Number(range[2]) >= Number(range[3]) || (total !== undefined && Number(range[3]) !== total))) {
             throw Object.assign(new Error('Invalid download range'), { retryable: false });
           }
           // Fetch exposes decoded bytes, while Content-Length may describe gzip/br bytes.
-          const encoded = response.headers.get('content-encoding');
           const size = ranged ? Number(range[2]) - received + 1 : (!encoded || encoded === 'identity') ? Number(response.headers.get('content-length')) : 0;
           const expected = ranged ? Number(range[3]) : size;
           const reader = response.body.getReader();
@@ -71,6 +79,13 @@ export async function downloadAsset(url, label, stage, { timeoutMs = 60000, atte
         stage(`${label}: connection interrupted; retrying part at ${(received / 1024 / 1024).toFixed(1)} MiB (${attempt + 1}/${attempts})…`);
         await new Promise(resolve => setTimeout(resolve, attempt * 500));
       } finally { clearTimeout(timer); }
+    }
+    if (part.restartWithoutRange) {
+      useRanges = false;
+      parts.length = 0;
+      received = 0;
+      total = undefined;
+      continue;
     }
     if (!part.ranged) { parts.length = 0; received = 0; }
     parts.push(part.bytes);
