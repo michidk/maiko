@@ -45,6 +45,7 @@ jobs:
           done
       - name: Build the browser kit from the deployed source
         run: |
+          cargo fetch --locked
           cargo run --locked --release -p maiko-patcher --bin maiko-kit -- \
             export-web .cache/site-kits/maiko-runtime-kit-macos.zip "$GITHUB_SHA" .cache/site-kits/maiko-runtime-kit-web.zip
           cd .cache/site-kits
