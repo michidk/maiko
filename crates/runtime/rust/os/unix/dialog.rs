@@ -29,4 +29,23 @@ pub(crate) unsafe fn choose_game_directory(path: *mut c_char, capacity: usize) -
     }
 }
 
-pub(crate) fn show_error(_text: &str) {}
+pub(crate) fn show_error(text: &str) {
+    // Desktop Linux has no system message box; use whichever common dialog tool is installed.
+    let tools: [(&str, &[&str]); 2] = [
+        (
+            "zenity",
+            &["--error", "--no-markup", "--title=Redguard", "--text"],
+        ),
+        ("kdialog", &["--title", "Redguard", "--error"]),
+    ];
+    for (tool, args) in tools {
+        if std::process::Command::new(tool)
+            .args(args)
+            .arg(text)
+            .status()
+            .is_ok()
+        {
+            return;
+        }
+    }
+}

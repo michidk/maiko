@@ -533,6 +533,9 @@ pub unsafe extern "C" fn rg_host_service(service: u32, frame: *mut GuestFrame) {
                         f.esp
                     );
                     rg_clock_stop();
+                    if status != 0 {
+                        maiko_runtime::dialog::show_game_error(status);
+                    }
                     maiko_runtime::host::exit_cleanly(status.into());
                 }
                 if rg_file_service(f) != 0 {

@@ -23,6 +23,8 @@ static SESSION: OnceLock<Session> = OnceLock::new();
 /// Serializes records; also holds whether each original-game stream (stdout,
 /// stderr) is at the start of a line.
 static RECORD: Mutex<[bool; 2]> = Mutex::new([true, true]);
+/// The latest original-game console text, for the error dialog when the game exits with an error.
+static GAME_TEXT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 #[macro_export]
 macro_rules! rg_log {
@@ -213,6 +215,12 @@ pub fn write(arguments: fmt::Arguments<'_>) {
 pub fn game_output(stderr: bool, data: &[u8]) -> io::Result<()> {
     let mut starts = RECORD.locked();
     let tagged = tag_game_lines(&mut starts[usize::from(stderr)], data);
+    {
+        let mut text = GAME_TEXT.locked();
+        text.extend_from_slice(data);
+        let excess = text.len().saturating_sub(8192);
+        text.drain(..excess);
+    }
     #[cfg(target_arch = "wasm32")]
     crate::os::write_console(&tagged);
     if stderr {
@@ -226,6 +234,27 @@ pub fn game_output(stderr: bool, data: &[u8]) -> io::Result<()> {
         let _ = (&*console).write_all(&tagged);
     }
     Ok(())
+}
+
+/// The original's own error report (from its last `ERROR!` line, without its `SysExit` shutdown
+/// lines), or `None` when it printed none.
+pub fn game_error() -> Option<String> {
+    error_report(&String::from_utf8_lossy(&GAME_TEXT.locked()))
+}
+
+fn error_report(text: &str) -> Option<String> {
+    let report = text[text.rfind("ERROR!")?..]
+        .lines()
+        .map(str::trim_end)
+        .filter(|line| !line.starts_with("SysExit(") && !line.starts_with("====="))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some(report.trim().to_owned())
+}
+
+/// The session log file, once logging has started.
+pub fn log_path() -> Option<&'static Path> {
+    SESSION.get().map(|session| session.path.as_path())
 }
 
 fn tag_game_lines(line_start: &mut bool, data: &[u8]) -> Vec<u8> {
@@ -254,6 +283,16 @@ pub fn exit(reason: &str, status: i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn error_report_starts_at_the_last_error_and_drops_shutdown_lines() {
+        let text = "SysExit( 128 ) Closing the XnGine.\r\nERROR!(1) old\r\nERROR!(128) Expecting a pointer.\r\n\r\nOccured in      parse.c\r\n=====\r\nError code      2\r\nSysExit( 128 ) Exiting back to DOS.\r\n";
+        assert_eq!(
+            error_report(text).as_deref(),
+            Some("ERROR!(128) Expecting a pointer.\n\nOccured in      parse.c\nError code      2")
+        );
+        assert_eq!(error_report("RedGuard version 1.0\r\n"), None);
+    }
+
     #[test]
     fn game_lines_are_tagged_across_partial_writes() {
         let mut start = true;

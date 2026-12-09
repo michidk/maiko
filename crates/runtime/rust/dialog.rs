@@ -50,3 +50,17 @@ mod tests {
 pub fn show_error(text: &str) {
     crate::os::show_error(text);
 }
+
+/// The original stopped with an error status. Its report otherwise reaches only the log and the
+/// terminal, which a game started from a file manager or a Steam shortcut does not have.
+pub fn show_game_error(status: u8) {
+    let Some(report) = crate::logging::game_error() else {
+        return;
+    };
+    let log = crate::logging::log_path()
+        .map(|path| format!("\n\nLog: {}", path.display()))
+        .unwrap_or_default();
+    crate::os::show_error(&format!(
+        "Redguard stopped with an error (status {status}).\n\n{report}{log}"
+    ));
+}

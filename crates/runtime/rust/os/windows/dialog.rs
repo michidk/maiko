@@ -54,7 +54,7 @@ pub(crate) fn show_error(text: &str) {
         use windows_sys::Win32::UI::WindowsAndMessaging::*;
         if let (Ok(text), Ok(title)) = (
             std::ffi::CString::new(text),
-            std::ffi::CString::new("Redguard could not start"),
+            std::ffi::CString::new("Redguard"),
         ) {
             MessageBoxA(
                 std::ptr::null_mut(),
