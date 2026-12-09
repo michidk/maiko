@@ -206,7 +206,10 @@ impl Files {
                     frame.error(4)
                 }
             }
-            Err(e) => frame.error(dos_error(e)),
+            Err(e) => {
+                rg_log!("OPEN {request} failed: {e}");
+                frame.error(dos_error(e))
+            }
         }
     }
 
