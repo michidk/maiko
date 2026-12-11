@@ -26,16 +26,16 @@ directories = "6"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 winit = { version = "=0.30.13", optional = true }
-egui = { version = "=0.36.2", default-features = false, features = ["default_fonts"], optional = true }
-egui-winit = { version = "=0.36.2", default-features = false, features = ["clipboard", "wayland", "x11"], optional = true }
-egui-wgpu = { version = "=0.36.2", default-features = false, optional = true }
+egui = { version = "=0.38.0", default-features = false, features = ["default_fonts"], optional = true }
+egui-winit = { version = "=0.38.0", default-features = false, features = ["clipboard", "wayland", "x11"], optional = true }
+egui-wgpu = { version = "=0.38.0", default-features = false, optional = true }
 # The game's renderer (rustyglide) uses the same wgpu and backends.
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal", "dx12", "gles"], optional = true }
 pollster = { version = "0.4", optional = true }
 rfd = { version = "=0.18.0", optional = true }
 open = { version = "=5.4.5", optional = true }
 sysinfo = { version = "=0.40.3", default-features = false, features = ["system"], optional = true }
-rodio = { version = "=0.21.1", default-features = false, features = ["playback", "hound"], optional = true }
+rodio = { version = "=0.23.0", default-features = false, features = ["playback", "hound"], optional = true }
 zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
 
 
