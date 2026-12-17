@@ -16,3 +16,6 @@ pub mod web;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod macos_package;
+
+/// Upstream revision shared by developer translations and release toolchains.
+pub const SR_COMMIT: &str = "ac690ddf3010bc3d2c875cb1b5e8da4f53a8d5b3";

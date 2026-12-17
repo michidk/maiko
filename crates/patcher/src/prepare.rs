@@ -1,4 +1,4 @@
-//! Prepare the same guarded SR inputs as tools/pipeline.py without host tools.
+//! Prepare checked SR inputs for local tools, the native CLI and the browser.
 use crate::image::{Build, Image, Result};
 use regex::bytes::Regex;
 use std::collections::BTreeMap;
@@ -29,14 +29,24 @@ fn append(files: &mut Files, name: &str, value: &str) {
         .extend_from_slice(value.as_bytes());
 }
 
-pub(crate) fn replacements(bytes: &[u8], image: &Image) -> Result<String> {
+#[derive(Debug, PartialEq, Eq)]
+pub struct Replacement<'a> {
+    pub address: u32,
+    pub len: usize,
+    pub text: &'a str,
+    pub digest: &'a str,
+}
+/// Documentation can cover consecutive entries. Each entry has its own byte guard.
+pub fn parse_table(bytes: &[u8]) -> Result<Vec<Replacement<'_>>> {
     let source = std::str::from_utf8(bytes).map_err(|_| "Invalid replacement table encoding")?;
     let mut documentation = String::new();
     let mut digest = None;
-    let mut output = String::new();
+    let mut entries = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
     for line in source.lines() {
         if line.trim().is_empty() {
             documentation.clear();
+            digest = None;
         } else if let Some(comment) = line.strip_prefix('#') {
             if let Some(value) = comment.trim().strip_prefix("sha256:") {
                 digest = Some(value.trim());
@@ -46,7 +56,10 @@ pub(crate) fn replacements(bytes: &[u8], image: &Image) -> Result<String> {
             }
         } else {
             for field in ["Original:", "Replacement:", "Effect:", "Why:", "Evidence:"] {
-                if !documentation.contains(field) {
+                if !documentation
+                    .lines()
+                    .any(|line| line.trim_start().starts_with(field))
+                {
                     return Err(format!("Replacement lacks {field}: {line}"));
                 }
             }
@@ -64,11 +77,39 @@ pub(crate) fn replacements(bytes: &[u8], image: &Image) -> Result<String> {
             let digest = digest
                 .take()
                 .ok_or_else(|| format!("Missing hash for {label}"))?;
-            let address = image
-                .check(address, len, digest)
-                .map_err(|error| format!("{error} ({label})"))?;
-            output.push_str(&format!("loc_{address:X},{len},{}\n", image.relabel(text)?));
+            if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(format!("Invalid hash for {label}"));
+            }
+            if !seen.insert(address) {
+                return Err(format!("Duplicate label {label}"));
+            }
+            entries.push(Replacement {
+                address,
+                len,
+                text,
+                digest,
+            });
         }
+    }
+    if entries.is_empty() {
+        return Err("Empty replacement table".into());
+    }
+    Ok(entries)
+}
+pub(crate) fn replacements(bytes: &[u8], image: &Image) -> Result<String> {
+    let mut output = String::new();
+    for Replacement {
+        address,
+        len,
+        text,
+        digest,
+    } in parse_table(bytes)?
+    {
+        let label = format!("loc_{address:X}");
+        let address = image
+            .check(address, len, digest)
+            .map_err(|error| format!("{error} ({label})"))?;
+        output.push_str(&format!("loc_{address:X},{len},{}\n", image.relabel(text)?));
     }
     Ok(output)
 }

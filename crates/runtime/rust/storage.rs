@@ -43,7 +43,15 @@ pub(crate) fn absent() -> io::Error {
     io::Error::from(io::ErrorKind::NotFound)
 }
 
+/// Only canonical, slash-separated DOS paths may reach writable storage.
 pub(crate) fn user_namespace(relative: &str) -> bool {
+    if relative.split('/').any(|part| {
+        part.is_empty()
+            || part.ends_with([' ', '.'])
+            || part.contains(['\\', ':', '<', '>', '|', '"', '\0'])
+    }) {
+        return false;
+    }
     let upper = relative.to_ascii_uppercase();
     if upper == "SAVEGAME" || upper.starts_with("SAVEGAME/") {
         return true;
@@ -273,11 +281,7 @@ impl Storage {
                     let source = self.game.path.join(name);
                     for entry in crate::fs::read_dir(&source)? {
                         let entry = entry?;
-                        if entry
-                            .file_name()
-                            .to_string_lossy()
-                            .to_ascii_uppercase()
-                            .ends_with(".TSG")
+                        if user_namespace(&format!("MAPS/{}", entry.file_name().to_string_lossy()))
                         {
                             copy_file(&source, &maps, &entry.file_name())?;
                         }
@@ -285,8 +289,8 @@ impl Storage {
                 }
                 for entry in self.game.dir.entries()? {
                     let name = entry?.file_name();
-                    let upper = name.to_string_lossy().to_ascii_uppercase();
-                    if upper == "LOGBOOK.TXT" || upper.ends_with(".INI") {
+                    let leaf = name.to_string_lossy();
+                    if !leaf.eq_ignore_ascii_case("SAVEGAME") && user_namespace(&leaf) {
                         copy_file(&self.game.path, &dir, &name)?;
                     }
                 }
@@ -566,6 +570,13 @@ mod tests {
             io::ErrorKind::PermissionDenied,
             "game data stays read-only"
         );
+    }
+    #[test]
+    fn shared_storage_policy() {
+        for line in include_str!("../../../tests/storage-paths.tsv").lines() {
+            let (action, path) = line.split_once('\t').unwrap();
+            assert_eq!(user_namespace(path), action == "allow", "{path}");
+        }
     }
     #[test]
     fn namespaces_and_parent_traversal_are_shared() {

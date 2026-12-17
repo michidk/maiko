@@ -30,7 +30,9 @@ const nameOf = path => path.slice(path.lastIndexOf('/') + 1);
 
 /** The files the game may change: those it writes in its own folder (`storage.rs` user_namespace). */
 export function writable(relative) {
-  const upper = relative.toUpperCase();
+  if (relative.split('/').some(part => !part || /[ .]$|[\\:<>|"\0]/.test(part))) return false;
+  // DOS folds ASCII letters only, as in Rust's to_ascii_uppercase.
+  const upper = relative.replace(/[a-z]/g, letter => letter.toUpperCase());
   if (upper === 'SAVEGAME' || upper.startsWith('SAVEGAME/')) return true;
   if (upper.startsWith('MAPS/')) return !upper.slice(5).includes('/') && upper.endsWith('.TSG');
   return !upper.includes('/') && (upper === 'LOGBOOK.TXT' || upper.endsWith('.INI'));

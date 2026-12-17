@@ -1,8 +1,6 @@
 # Downloaded dependencies, translated game code and test output
 .cache/
 artifacts/
-__pycache__/
-*.py[cod]
 /target/
 
 # Local agent state and game/runtime data

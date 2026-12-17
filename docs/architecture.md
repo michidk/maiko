@@ -11,6 +11,7 @@ Maiko provides native Windows, Linux and macOS services for an owned Redguard in
 | `maiko-host` | `crates/runtime/host/` | Startup and runtime service dispatch |
 | `maiko-patcher` | `crates/patcher/` | Local package builder shared by the CLI and browser |
 | `maiko-launcher` | `crates/launcher/` | The launcher window and the game-folder search shared with the runtime |
+| `xtask` | `crates/xtask/` | Developer commands, release kits, source checks and gameplay probes |
 
 Cross-platform Rust crates supply the rest: winit the window, keyboard and mouse, gilrs the gamepads, cpal the sound output. [rustyglide](https://github.com/michidk/rustyglide) supplies the renderer, drawing through wgpu with Vulkan, Direct3D 12, Metal or OpenGL. Platform bindings handle memory, folder selection and fatal error reporting. Dependency sources and licences are listed in [THIRD_PARTY.md](../THIRD_PARTY.md).
 
@@ -24,11 +25,17 @@ Game data is read-only: `cap-std` confines writes to the files the original game
 - `metadata/`: the translation tables. `image/` describes the original executable, `native/` and `llasm/` hold the patches for the native (Windows, Linux) and LLasm (macOS) backends, and `build5/` maps build 1.0 addresses to build 5.0 for that executable (`crates/patcher/src/image.rs`).
 - `platforms/linux/`, `platforms/windows/` and `platforms/macos/`: platform build scripts, launchers, native headers and development container definitions.
 - `web/`: the static website and browser builder; `web/play/` is the page that runs the web build ([web.md](web.md)).
-- `tools/`: shared build and packaging support.
+- `tools/`: Bun adapters for exercising the browser builder and web build.
 - `tests/`: independent fixtures, interface checks and runtime checks.
 - `patches/`: documented changes to licensed upstream dependencies.
 
 See [building.md](building.md) for source checks and [client-builder.md](client-builder.md) for package creation.
+
+## Translation and input
+
+Local translation, the native CLI and the browser use the same Rust patcher to load and normalize the executable, validate replacements, prepare SR inputs and finish generated sources. The developer command runs a host build of SR. Release packages use the pinned WebAssembly toolchain. Generated game code stays outside source control.
+
+The runtime pumps window events in `input/window.rs`. The keyboard, mouse and capture modules update `InputState` without creating a window. The launcher owns a separate event loop, with rendering, dialogs, widgets and child-process monitoring under `crates/launcher/src/app/`.
 
 ## Host OS boundary
 

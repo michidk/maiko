@@ -19,10 +19,10 @@ M-HT/SR's [Albion build configuration](https://github.com/M-HT/SR/blob/ac690ddf3
 From the repository root:
 
 ```sh
-python3 -m tools.check_macos_backend
+cargo xtask macos
 ```
 
-Requires Python 3.11 or newer, Docker, Rust 1.95 and the pinned SR checkout under `.cache/`. Install Rust's `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` and `x86_64-apple-darwin` targets with `rustup target add`. The script downloads the SDK if absent. The SDK comes from the third-party joseluisq/macosx-sdks mirror; its hash matches that mirror's published checksum, not an Apple-signed checksum. These checks detect changed bytes; they do not independently authenticate the initial downloads. The SDK stays in local build tooling and is excluded from runtime packages.
+Requires Docker, Rust 1.95 and the pinned SR checkout under `.cache/`. Install Rust's `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` and `x86_64-apple-darwin` targets with `rustup target add`. The script downloads the SDK if absent. The SDK comes from the third-party joseluisq/macosx-sdks mirror; its hash matches that mirror's published checksum, not an Apple-signed checksum. These checks detect changed bytes; they do not independently authenticate the initial downloads. The SDK stays in local build tooling and is excluded from runtime packages.
 
 The script builds pinned upstream source archives without modifying the existing Windows translator. The Debian image tag and package versions are recorded, but apt package resolution is not fully pinned. Every build records content hashes of its local source inputs in `source-manifest.json` and the report, and rejects a source change during the build. Upstream archives, patches and output artifacts are hashed separately.
 
@@ -33,8 +33,8 @@ It then cross-links that test and Darwin memory-query tests for both Mac archite
 To also cross-link the complete original engine, first emit a translation using `tools.translate_llasm` as described in [the metadata instructions](../../metadata/llasm/README.md), then run:
 
 ```sh
-python3 -m tools.check_macos_backend \
-  --translation artifacts/<timestamp>-llasm-analysis
+cargo xtask macos \
+  --translation artifacts/llasm-analysis-<id>
 ```
 
 This builds `redguard-native-arm64` and `redguard-native-x86_64` with the Rust CPU-state host (which includes the rustyglide renderer and its Metal backend), upstream offset heap and audio support. It requires at least 60 GB of free disk space and gives the offline compiler container 6 GB of memory. The full engine uses `opt -O2` and `llc -O=2`; the smaller diagnostics use O3. A successful link sets `macos_game_built`, while `macos_runtime_verified` and `full_game_verified` remain false.

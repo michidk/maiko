@@ -8,7 +8,7 @@ patch -p1 < sr-x64.patch
 patch -p1 < sr-llasm.patch
 sed -i -E 's/^#define OUTPUT_TYPE[[:space:]]+OUT_X86$/#define OUTPUT_TYPE OUT_LLASM/' SR/SR_defs.h
 grep -q '^#define OUTPUT_TYPE OUT_LLASM$' SR/SR_defs.h
-scons -C SR -j2 > /results/sr-build.log 2>&1
+xtask compile-sr > /results/sr-build.log 2>&1
 gdc -O2 -Wall llasm/llasm.d -o /usr/local/bin/llasm
 sh /work/platforms/macos/compile_tests.sh
 

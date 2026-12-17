@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd /work
-python3 tests/llasm_opcodes.py /work/SR/SR.exe /fixture
+xtask llasm-opcodes /work/SR/SR.exe /fixture
 cp SR/llasm-support/*.llinc /fixture/
 touch /fixture/extern.llinc
 printf 'macro ACTION_CONDITIONAL_JUMP_FORWARD\nendm\n' > /fixture/macros.llinc
@@ -49,7 +49,7 @@ for arch in x86_64 arm64; do
         > "/results/macho-$arch.txt"
 
 done
-dpkg-query -W clang lld llvm gdc gcc python3 scons qemu-user gcc-aarch64-linux-gnu \
+dpkg-query -W clang lld llvm gdc gcc qemu-user gcc-aarch64-linux-gnu \
     > /results/tool-versions.txt
 cp /fixture/translation.log /results/translation.log
 

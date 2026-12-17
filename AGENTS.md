@@ -16,13 +16,13 @@ Only our own work: source, tests, build tooling, documentation for users and con
 
 ## Rust first
 
-New first-party code is Rust. Do not add production C, C++ or Python. The existing build and test tooling in `tools/` and `tests/` is Python and the ABI and original-function tests are C and C++; these are to be ported to Rust over time, starting with the build, package and verify tool, then the probes. The pinned SR translator and its support code and the generated translated engine assembly stay as they are. `python3 -m tools.audit_runtime --check` rejects owned production C/C++ in the runtime directories.
+New first-party code is Rust. Do not add production C, C++ or Python. The build, package, verification and probe commands live in `crates/xtask/`. Keep the independent C and C++ ABI and original-function tests until they have equivalent Rust coverage. The pinned SR translator and its support code and the generated translated engine assembly stay as they are. `cargo xtask audit-runtime --check` rejects owned production C/C++ in the runtime directories.
 
 ## Validation rules
 
 - State only what was observed. A Wine or Linux run is not real-Windows acceptance, and dummy-audio or software-GL runs do not establish hardware playback or rendering.
 - Never rewrite a test or gate so a failing build passes, unless the owner has said the requirement itself is wrong.
-- Every patch is documented next to the code that implements it, not in a separate document: byte replacements in `metadata/native/instruction_replacements.sci` and `metadata/image/instruction_replacements.sci` carry a comment block (Original, Replacement, Effect, Why, Evidence) and a `# sha256:` of the original bytes above each entry, the build rejects an entry without them, and `python3 tests/check_patch_tables.py` checks the tables without the game. The text hooks that edit the generated assembly are documented in `tools/pipeline.py` and each upstream patch carries a header at the top of its `.patch` file. A new or changed patch updates its own documentation in the same commit.
+- Every patch is documented next to the code that implements it, not in a separate document: byte replacements in `metadata/native/instruction_replacements.sci` and `metadata/image/instruction_replacements.sci` carry a comment block (Original, Replacement, Effect, Why, Evidence) and a `# sha256:` of the original bytes above each entry, the build rejects an entry without them, and `cargo xtask check-patch-tables` checks the tables without the game. The text hooks that edit the generated assembly are documented in `crates/patcher/src/finish.rs` and each upstream patch carries a header at the top of its `.patch` file. A new or changed patch updates its own documentation in the same commit.
 - Original game bytes are hash-checked at every patch site. Guard a null or invalid read before the first x87 push so the floating-point stack stays balanced.
 
 ## Test environment

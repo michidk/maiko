@@ -3,8 +3,8 @@
 # Original: the bytes 66 A9 89 CF decode as TEST AX,0xCF89, but the compiler jumps to the second byte pair, where 89 CF decodes as MOV EDI,ECX. Both readings are executed by the original program.
 # Replacement: the first instruction as TEST AX,0xCF89 and an explicit JMP to the address two bytes later, so the translator sees two separate instructions instead of overlapping ones.
 # Effect: identical to the original at both entry points; no behavior change.
-# Why: the translator cannot represent one byte range that is two instructions. pipeline.py also checks all four original bytes before applying this expansion.
-# Evidence: tools/pipeline.py metadata().
+# Why: the translator cannot represent one byte range that is two instructions. prepare.rs also checks all four original bytes before applying this expansion.
+# Evidence: crates/patcher/src/prepare.rs, prepare().
 # sha256: 9d15c509a33550f45d3012567ef607e1cf7fcf65747932f0ea3bc532bcbd19b0
 loc_F70B6,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF|cmovz tmp1, eflags, tmp3, eflags|and tmp2, tmp1, 0x8000|or tmp3, eflags, SF|cmovz tmp2, eflags, eflags, tmp3|lshr tmp2, tmp1, 4|xor tmp2, tmp2, tmp1|and tmp2, tmp2, 15|mov tmp3, 0x9669|lshr tmp3, tmp3, tmp2|and tmp3, tmp3, 1|shl tmp3, tmp3, PF_SHIFT|or eflags, eflags, tmp3|tcall loc_F70BA|endp
 
@@ -12,8 +12,8 @@ loc_F70B6,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF
 # Original: the bytes 66 A9 89 CF decode as TEST AX,0xCF89, but the compiler jumps to the second byte pair, where 89 CF decodes as MOV EDI,ECX. Both readings are executed by the original program.
 # Replacement: the first instruction as TEST AX,0xCF89 and an explicit JMP to the address two bytes later, so the translator sees two separate instructions instead of overlapping ones.
 # Effect: identical to the original at both entry points; no behavior change.
-# Why: the translator cannot represent one byte range that is two instructions. pipeline.py also checks all four original bytes before applying this expansion.
-# Evidence: tools/pipeline.py metadata().
+# Why: the translator cannot represent one byte range that is two instructions. prepare.rs also checks all four original bytes before applying this expansion.
+# Evidence: crates/patcher/src/prepare.rs, prepare().
 # sha256: 9d15c509a33550f45d3012567ef607e1cf7fcf65747932f0ea3bc532bcbd19b0
 loc_F70EB,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF|cmovz tmp1, eflags, tmp3, eflags|and tmp2, tmp1, 0x8000|or tmp3, eflags, SF|cmovz tmp2, eflags, eflags, tmp3|lshr tmp2, tmp1, 4|xor tmp2, tmp2, tmp1|and tmp2, tmp2, 15|mov tmp3, 0x9669|lshr tmp3, tmp3, tmp2|and tmp3, tmp3, 1|shl tmp3, tmp3, PF_SHIFT|or eflags, eflags, tmp3|tcall loc_F70EF|endp
 
@@ -21,8 +21,8 @@ loc_F70EB,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF
 # Original: the bytes 66 A9 89 CF decode as TEST AX,0xCF89, but the compiler jumps to the second byte pair, where 89 CF decodes as MOV EDI,ECX. Both readings are executed by the original program.
 # Replacement: the first instruction as TEST AX,0xCF89 and an explicit JMP to the address two bytes later, so the translator sees two separate instructions instead of overlapping ones.
 # Effect: identical to the original at both entry points; no behavior change.
-# Why: the translator cannot represent one byte range that is two instructions. pipeline.py also checks all four original bytes before applying this expansion.
-# Evidence: tools/pipeline.py metadata().
+# Why: the translator cannot represent one byte range that is two instructions. prepare.rs also checks all four original bytes before applying this expansion.
+# Evidence: crates/patcher/src/prepare.rs, prepare().
 # sha256: 9d15c509a33550f45d3012567ef607e1cf7fcf65747932f0ea3bc532bcbd19b0
 loc_119CDE,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF|cmovz tmp1, eflags, tmp3, eflags|and tmp2, tmp1, 0x8000|or tmp3, eflags, SF|cmovz tmp2, eflags, eflags, tmp3|lshr tmp2, tmp1, 4|xor tmp2, tmp2, tmp1|and tmp2, tmp2, 15|mov tmp3, 0x9669|lshr tmp3, tmp3, tmp2|and tmp3, tmp3, 1|shl tmp3, tmp3, PF_SHIFT|or eflags, eflags, tmp3|tcall loc_119CE2|endp
 
@@ -30,8 +30,8 @@ loc_119CDE,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, Z
 # Original: the bytes 66 A9 89 CF decode as TEST AX,0xCF89, but the compiler jumps to the second byte pair, where 89 CF decodes as MOV EDI,ECX. Both readings are executed by the original program.
 # Replacement: the first instruction as TEST AX,0xCF89 and an explicit JMP to the address two bytes later, so the translator sees two separate instructions instead of overlapping ones.
 # Effect: identical to the original at both entry points; no behavior change.
-# Why: the translator cannot represent one byte range that is two instructions. pipeline.py also checks all four original bytes before applying this expansion.
-# Evidence: tools/pipeline.py metadata().
+# Why: the translator cannot represent one byte range that is two instructions. prepare.rs also checks all four original bytes before applying this expansion.
+# Evidence: crates/patcher/src/prepare.rs, prepare().
 # sha256: 9d15c509a33550f45d3012567ef607e1cf7fcf65747932f0ea3bc532bcbd19b0
 loc_13B3D7,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF|cmovz tmp1, eflags, tmp3, eflags|and tmp2, tmp1, 0x8000|or tmp3, eflags, SF|cmovz tmp2, eflags, eflags, tmp3|lshr tmp2, tmp1, 4|xor tmp2, tmp2, tmp1|and tmp2, tmp2, 15|mov tmp3, 0x9669|lshr tmp3, tmp3, tmp2|and tmp3, tmp3, 1|shl tmp3, tmp3, PF_SHIFT|or eflags, eflags, tmp3|tcall loc_13B3DB|endp
 
@@ -39,8 +39,8 @@ loc_13B3D7,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, Z
 # Original: the bytes 66 A9 89 CF decode as TEST AX,0xCF89, but the compiler jumps to the second byte pair, where 89 CF decodes as MOV EDI,ECX. Both readings are executed by the original program.
 # Replacement: the first instruction as TEST AX,0xCF89 and an explicit JMP to the address two bytes later, so the translator sees two separate instructions instead of overlapping ones.
 # Effect: identical to the original at both entry points; no behavior change.
-# Why: the translator cannot represent one byte range that is two instructions. pipeline.py also checks all four original bytes before applying this expansion.
-# Evidence: tools/pipeline.py metadata().
+# Why: the translator cannot represent one byte range that is two instructions. prepare.rs also checks all four original bytes before applying this expansion.
+# Evidence: crates/patcher/src/prepare.rs, prepare().
 # sha256: 9d15c509a33550f45d3012567ef607e1cf7fcf65747932f0ea3bc532bcbd19b0
 loc_13B461,2,and tmp1, eax, 0xcf89|and eflags, eflags, ~0x8c5|or tmp3, eflags, ZF|cmovz tmp1, eflags, tmp3, eflags|and tmp2, tmp1, 0x8000|or tmp3, eflags, SF|cmovz tmp2, eflags, eflags, tmp3|lshr tmp2, tmp1, 4|xor tmp2, tmp2, tmp1|and tmp2, tmp2, 15|mov tmp3, 0x9669|lshr tmp3, tmp3, tmp2|and tmp3, tmp3, 1|shl tmp3, tmp3, PF_SHIFT|or eflags, eflags, tmp3|tcall loc_13B465|endp
 
@@ -630,7 +630,7 @@ loc_BCB2D,2,load eax, eax, 1|ctcallz eax, loc_BCB4F|tcall loc_BCB2F|endp
 # Replacement: when EDX is null, jump to loc_163386; otherwise the original MOV.
 # Effect: an actor whose script counter is null restarts its script instead of faulting. Every non-null script runs exactly as before.
 # Why: DOS lets the read at address 0 succeed, returning a byte of low memory; a native process faults. Which opcode that byte decodes to, and so what DOS did, has not been measured. Restarting is the interpreter's own response to an unusable opcode.
-# Evidence: reproduces deterministically by loading world 14 (VILE.RGM) and playing for about 25 seconds with tests/probe_world_wander.py; faults at address 0 with EDX = 0.
+# Evidence: reproduces deterministically by loading world 14 (VILE.RGM) and playing for about 25 seconds with cargo xtask probe-world-wander; faults at address 0 with EDX = 0.
 # Open: find which actor has the null counter and whether DOS left it null too.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 7891d3d56ef3106aec0998ecabbc1d924863e15a03a4fd3ff312f341f9b58c68
@@ -641,7 +641,7 @@ loc_1631B1,2,ctcallz edx, loc_163386|tcall rg_patch_1631B1_part1|endp|proc rg_pa
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on, instead of continuing with wrong behavior.
 # Why: neither the translator nor the runtime has a 16-bit execution model. These four sites are in unsupported mixed-mode system code and are not reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c; twelve such traps remain in the native build.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c; twelve such traps remain in the native build.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
 loc_135EEC,6,call rg_translation_trap 0x135eec|POP tmp1|tcall tmp1|endp
@@ -651,7 +651,7 @@ loc_135EEC,6,call rg_translation_trap 0x135eec|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on, instead of continuing with wrong behavior.
 # Why: neither the translator nor the runtime has a 16-bit execution model. These four sites are in unsupported mixed-mode system code and are not reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c; twelve such traps remain in the native build.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c; twelve such traps remain in the native build.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
 loc_136137,6,call rg_translation_trap 0x136137|POP tmp1|tcall tmp1|endp
@@ -661,7 +661,7 @@ loc_136137,6,call rg_translation_trap 0x136137|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on, instead of continuing with wrong behavior.
 # Why: neither the translator nor the runtime has a 16-bit execution model. These four sites are in unsupported mixed-mode system code and are not reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c; twelve such traps remain in the native build.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c; twelve such traps remain in the native build.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
 loc_13619A,6,call rg_translation_trap 0x13619a|POP tmp1|tcall tmp1|endp
@@ -671,7 +671,7 @@ loc_13619A,6,call rg_translation_trap 0x13619a|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on, instead of continuing with wrong behavior.
 # Why: neither the translator nor the runtime has a 16-bit execution model. These four sites are in unsupported mixed-mode system code and are not reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c; twelve such traps remain in the native build.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c; twelve such traps remain in the native build.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
 loc_1361F2,6,call rg_translation_trap 0x1361f2|POP tmp1|tcall tmp1|endp
@@ -681,7 +681,7 @@ loc_1361F2,6,call rg_translation_trap 0x1361f2|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca
 loc_127C9A,3,call rg_translation_trap 0x127c9a|POP tmp1|tcall tmp1|endp
@@ -691,7 +691,7 @@ loc_127C9A,3,call rg_translation_trap 0x127c9a|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca
 loc_127EB1,3,call rg_translation_trap 0x127eb1|POP tmp1|tcall tmp1|endp
@@ -701,7 +701,7 @@ loc_127EB1,3,call rg_translation_trap 0x127eb1|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 2017ff3461395672aa0aa4f64894fd2f95a4b120e2690e8951656d79adc2eed2
 loc_128CEB,1,call rg_translation_trap 0x128ceb|POP tmp1|tcall tmp1|endp
@@ -711,7 +711,7 @@ loc_128CEB,1,call rg_translation_trap 0x128ceb|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca
 loc_135543,3,call rg_translation_trap 0x135543|POP tmp1|tcall tmp1|endp
@@ -721,7 +721,7 @@ loc_135543,3,call rg_translation_trap 0x135543|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca
 loc_1356B5,3,call rg_translation_trap 0x1356b5|POP tmp1|tcall tmp1|endp
@@ -731,7 +731,7 @@ loc_1356B5,3,call rg_translation_trap 0x1356b5|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 820240448fc9d0e855c61584ed04a8a069253d608b84bab4083cd4887b6b6423
 loc_135999,3,call rg_translation_trap 0x135999|POP tmp1|tcall tmp1|endp
@@ -741,7 +741,7 @@ loc_135999,3,call rg_translation_trap 0x135999|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm traps the complete LSL/JE/MOV decision, including the unreachable ZF consumer.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: e9f61fbeb43abeefd82d4399122796d994a534f8d16e1cfe6d95f2fe7c035d16
@@ -752,7 +752,7 @@ loc_144CA7,10,call rg_translation_trap 0x144ca7|POP tmp1|tcall tmp1|endp
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # Replacement: LLasm uses explicit CPU-state host calls and tail calls; the behavior above is retained.
 # sha256: 17204d99c7f0f84dccfc4b09f720a13bacc4af033aa234d7a39210584f35662a
 loc_13BD6B,4,call rg_translation_trap 0x13bd6b|POP tmp1|tcall tmp1|endp
@@ -762,7 +762,7 @@ loc_13BD6B,4,call rg_translation_trap 0x13bd6b|POP tmp1|tcall tmp1|endp
 # Replacement: Keep the nonzero direct-world branch; clear autosave admission and initial selection, then enter the original book setup after its admission store.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: c6e5be83949a6c61a883302319cc7b32987553441a38773c841986bf79063160
 loc_2063A,4,ctcallnz eax, loc_20697|tcall rg_patch_2063A_part1|endp|proc rg_patch_2063A_part1|store 0, loc_1A1DA3, 1|store 0, loc_1A3F74, 4|tcall loc_2060A|endp
 
@@ -771,7 +771,7 @@ loc_2063A,4,ctcallnz eax, loc_20697|tcall rg_patch_2063A_part1|endp|proc rg_patc
 # Replacement: Request the fade independently and select the first enabled New Game item on a fresh start, with the same bounded list walk as native_startup_book.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: b62d4e090b5d93c639833515cef018c0255dd93c121550c80f7cc7eb0b9382de
 loc_ABB3F,10,store8 1, loc_1FA372, 2|load tmp1, loc_1A1DA3, 1|ctcallnz tmp1, loc_ABB49|tcall rg_patch_ABB3F_part1|endp|proc rg_patch_ABB3F_part1|load eax, loc_1A667B, 1|mov ecx, 64|tcall rg_startup_select_new|endp|proc rg_startup_select_new|ctcallz eax, loc_ABB49|tcall rg_patch_ABB3F_part2|endp|proc rg_patch_ABB3F_part2|add tmpadr, eax, 4|load tmp1, tmpadr, 1|cmoveq tmp1, 10, tmp1, 0, 1|ctcallnz tmp1, rg_startup_select_next|tcall rg_patch_ABB3F_part3|endp|proc rg_patch_ABB3F_part3|add tmpadr, eax, 12|load8z tmp1, tmpadr, 1|and tmp2, tmp1, 8|ctcallnz tmp2, rg_startup_select_next|tcall rg_patch_ABB3F_part4|endp|proc rg_patch_ABB3F_part4|add tmpadr, eax, 12|load8z tmp1, tmpadr, 1|and tmp2, tmp1, 1|ctcallz tmp2, rg_startup_select_next|tcall rg_patch_ABB3F_part5|endp|proc rg_patch_ABB3F_part5|store eax, loc_1A6677, 1|tcall loc_ABB49|endp|proc rg_startup_select_next|add tmpadr, eax, 12|load8z tmp1, tmpadr, 1|and tmp1, tmp1, 64|ctcallnz tmp1, loc_ABB49|tcall rg_patch_ABB3F_part6|endp|proc rg_patch_ABB3F_part6|add tmpadr, eax, 49|load eax, tmpadr, 1|sub ecx, ecx, 1|ctcallnz ecx, rg_startup_select_new|tcall loc_ABB49|endp
 
@@ -780,7 +780,7 @@ loc_ABB3F,10,store8 1, loc_1FA372, 2|load tmp1, loc_1A1DA3, 1|ctcallnz tmp1, loc
 # Replacement: Admit the fade for either an autosave or startup book context 1.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: 47771aa863c2f6820ab77e74ee498a581ffc303285e197d1301b7ea15d3995c4
 loc_AB81A,13,load tmp1, loc_1A1DA3, 1|cmoveq tmp1, 1, tmp1, 0, 1|ctcallz tmp1, loc_AB827|tcall rg_patch_AB81A_part1|endp|proc rg_patch_AB81A_part1|load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 1, tmp1, 0, 1|ctcallnz tmp1, loc_AB91B|tcall loc_AB827|endp
 
@@ -789,7 +789,7 @@ loc_AB81A,13,load tmp1, loc_1A1DA3, 1|cmoveq tmp1, 1, tmp1, 0, 1|ctcallz tmp1, l
 # Replacement: Also disable Continue in startup context 1 when no autosave was admitted.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: f95a40dc56960cc1a78d502959895f9c7f67c109460bd6fc4317c3125d749b23
 loc_AF874,9,load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 2, tmp2, 0, 1|ctcallz tmp2, loc_AF87D|tcall rg_patch_AF874_part1|endp|proc rg_patch_AF874_part1|load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 1, tmp2, 0, 1|ctcallnz tmp2, loc_AF889|tcall rg_patch_AF874_part2|endp|proc rg_patch_AF874_part2|load tmp1, loc_1A1DA3, 1|ctcallnz tmp1, loc_AF889|tcall loc_AF87D|endp
 
@@ -798,7 +798,7 @@ loc_AF874,9,load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 2, tmp2, 0, 1|ctcallz tmp2, lo
 # Replacement: Also ignore Escape in startup context 1 when there is no admitted autosave.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: fa17eabea2efec8cb3de1418836b566e9ccbf25a5dc135bbaf41e4d017845f3a
 loc_AC8A4,9,load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 2, tmp2, 0, 1|ctcallz tmp2, loc_AC8AD|tcall rg_patch_AC8A4_part1|endp|proc rg_patch_AC8A4_part1|load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 1, tmp2, 0, 1|ctcallnz tmp2, loc_AC8AF|tcall rg_patch_AC8A4_part2|endp|proc rg_patch_AC8A4_part2|load tmp1, loc_1A1DA3, 1|ctcallnz tmp1, loc_AC8AF|tcall loc_AC8AD|endp
 
@@ -807,7 +807,7 @@ loc_AC8A4,9,load tmp1, loc_1F9BD0, 4|cmoveq tmp1, 2, tmp2, 0, 1|ctcallz tmp2, lo
 # Replacement: Call shared host service 27 first, then the original clock update with its original return address.
 # Effect: matches the startup behavior of the established native backend.
 # Why: macOS uses LLasm and cannot use the NASM text hooks.
-# Evidence: tools/pipeline.py native_startup_book and native_startup_clock document the same guarded original sites; Mac execution remains unverified.
+# Evidence: The startup hooks in crates/patcher/src/startup.json document the same guarded original sites; Mac execution remains unverified.
 # sha256: aa7ec252b14d19640b7b3e0e45b875d7e1cd4d79965b5e93d873545118c14521
 loc_5F6BC,5,PUSH loc_20000|call rg_llasm_service $, 27|add esp, esp, 4|PUSH loc_5F6C1|tcall loc_5F761|endp
 
@@ -836,7 +836,7 @@ loc_2078D,5,load tmp1, rg_skip_intro, 4|ctcallnz tmp1, loc_20792|tcall rg_intro_
 # Replacement: If rg_load_save is nonnegative, copy the slot to the original load slot, clear the host request and return the original Continue command. Otherwise call the original book.
 # Effect: --load-save follows the same original load-game path as the native backend.
 # Why: the shared host exposes this option on both backends, and an admitted slot must not be silently ignored.
-# Evidence: tools/pipeline.py native_startup_book checks these original bytes and uses the same slot, command and one-shot request.
+# Evidence: The startup book hook in crates/patcher/src/startup.json checks these original bytes and uses the same slot, command and one-shot request.
 # sha256: 477e14edebca80c9aab027ccbfcc373cfb5fddfe18953de36a9af565925c9832
 loc_2060A,13,load tmp1, rg_load_save, 4|cmovslt tmp1, 0, tmp2, 1, 0|ctcallnz tmp2, rg_startup_book_menu|tcall rg_startup_load_save|endp|proc rg_startup_load_save|load tmp1, rg_load_save, 4|store tmp1, loc_1F9C0C, 4|store -1, rg_load_save, 4|mov eax, 0x1772|tcall rg_startup_book_result|endp|proc rg_startup_book_menu|mov eax, 1|PUSH rg_startup_book_result|tcall loc_AB924|endp|proc rg_startup_book_result|add tmpadr, ebp, -16|store eax, tmpadr, 1|tcall loc_20617|endp
 

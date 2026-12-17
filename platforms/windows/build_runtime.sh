@@ -16,7 +16,7 @@ wine_run() { WINEDEBUG=-all WINEPREFIX=/tmp/rg-wine /usr/lib/wine/wine64 "$@"; }
 $cc /tests/menu_keys.c -o menu-keys.exe
 mkdir -p 'native game files'
 link /tests/crash_reporting.c -o crash-reporting-test.exe
-python3 /tests/check_crash_reporting.py
+xtask check-crash-reporting
 link /tests/game_install.c -o 'native game files/install-test.exe'
 needs_game wine_run 'native game files/install-test.exe'
 link /tests/game_directory_dialog.c -o dialog-test.exe
@@ -40,7 +40,7 @@ for spec in 'guest_alloc alloc-test' 'heap_lifetime heap-lifetime' 'audio_stream
     wine_run "$2".exe
 done
 link /tests/cd_image.c -o cd-image-test.exe
-WINEDEBUG=-all WINEPREFIX=/tmp/rg-wine python3 /tests/check_cd_image.py /work/cd-image-test.exe --wine
+WINEDEBUG=-all WINEPREFIX=/tmp/rg-wine xtask check-cd-image /work/cd-image-test.exe --wine
 link /tests/installed_movies.c -o installed-movies.exe
 mkdir movie-contract
 (cd movie-contract && wine_run ../installed-movies.exe)
@@ -56,11 +56,11 @@ for name in input numeric heap directory clip rob_vertex file_read animation_fla
     rust_library=/work/libmaiko_host.a link /tests/original_$name.c service.obj native_entry.obj rgfx.obj -o original-$name-test.exe
     case "$name" in
         input) WINEDEBUG=-all WINEPREFIX=/tmp/rg-wine xvfb-run -a /usr/lib/wine/wine64 original-$name-test.exe ;;
-        close) xvfb-run -a python3 /tests/check_original_shutdown.py --wine ;;
+        close) xvfb-run -a xtask check-original-shutdown --wine ;;
         file_read) needs_game wine_run original-$name-test.exe ;;
         *) wine_run original-$name-test.exe ;;
     esac
 done
 rust_library=/work/libmaiko_host.a link /tests/original_fault.c service.obj native_entry.obj rgfx.obj -o original-fault-test.exe
-python3 /tests/check_original_fault.py
+xtask check-original-fault
 x86_64-w64-mingw32-nm -n maiko.exe > native-symbols.txt

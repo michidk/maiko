@@ -6,9 +6,9 @@
 | `windows/` | MinGW runtime build and Wine checks, Windows storage ABI header and base compiler container |
 | `macos/` | LLasm backend checks, Darwin probe header, universal executable staging and [launch instructions](macos/LAUNCH.md) |
 
-Shared build orchestration remains in `tools/`. Its commands run from the
-repository root, for example `python3 -m tools.build_linux --help` and
-`python3 -m tools.check_macos_backend --help`. They stage the relevant platform
+Shared build orchestration lives in `crates/xtask/`. Its commands run from the
+repository root, for example `cargo xtask build-linux --help` and
+`cargo xtask macos --help`. They stage the relevant platform
 files into isolated compiler containers. The Linux container extends the base
 compiler image defined by `windows/Dockerfile`; it includes the common native
 assembler and compiler tools as well as MinGW and Wine.

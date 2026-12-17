@@ -1,5 +1,5 @@
 //! Guarded assembly changes. Startup patch documentation lives in startup.json;
-//! all other transforms mirror the documented hooks in tools/pipeline.py.
+//! other transforms are documented alongside their guards below.
 use crate::{
     image::{Image, Result, moved_aliases, rename_moved_aliases},
     prepare::{Files, runtime_sources, text},
@@ -29,6 +29,11 @@ fn regex(pattern: &str) -> Result<Regex> {
     Regex::new(pattern).map_err(|error| error.to_string())
 }
 
+/// Original: SR emits short branches and individual data bytes.
+/// Replacement: let NASM select branch width and group repeated data.
+/// Effect: identical data with reachable targets after instruction expansion.
+/// Why: original rel8 displacements can overflow. Evidence: assembly and
+/// byte comparisons of generated segment files against the reference build.
 fn relax(input: &str) -> Result<String> {
     let branch = regex(r"(?m)^(j\w+) short ")?;
     let input = branch.replace_all(input, "$1 ");
@@ -75,6 +80,10 @@ fn relax(input: &str) -> Result<String> {
     Ok(output)
 }
 
+/// Original: objects 5 and 7 mix code with writable data.
+/// Replacement: emit separate executable and writable sections.
+/// Effect: guest stores still work without writable code. Why: hosts enforce
+/// memory protections. Evidence: section flags in the generated NASM files.
 fn split(input: &str, number: usize) -> Result<String> {
     let data = regex(r"^(?:(?:times \d+ )?(?:db|dw|dd|dq)|resb)\b")?;
     let mut output = String::new();
@@ -146,6 +155,10 @@ pub fn finish(bytes: &[u8], mut files: Files) -> Result<Files> {
             main = main.replacen(&before, &image.relabel(&patch.after)?, 1);
         }
     }
+    // Original: 27 loads of the BIOS tick address 0x46c. Replacement: the
+    // host clock symbol. Effect: reads follow the game's clock without a
+    // low-memory mapping. Why: native hosts reserve that range. Evidence:
+    // the exact instruction count below and the LLasm check in llasm.rs.
     let ticks = regex(r"(?m)^mov (dword \[ebp-0x[0-9a-f]+\]|eax|esi|edi), 0x46c$")?;
     if ticks.find_iter(&main).count() != 27 {
         return Err("BIOS tick pointer inventory changed".into());
@@ -207,6 +220,10 @@ pub fn finish(bytes: &[u8], mut files: Files) -> Result<Files> {
     }
     declarations
         .push_str("extern rg_bios_ticks\nextern host_startup_clock_pace\nextern rg_load_save\n");
+    // Original: each function label occurs once. Replacement: call a trace
+    // service on entry. Effect: preserve guest registers and record progress.
+    // Why: probes need to observe startup, audio and movies. Evidence:
+    // runtime/call_trace.inc and the high-bit services in runtime/host/lib.rs.
     let mut traces = String::new();
     for address in [
         0x1115c2, 0x113c04, 0x113c63, 0x113cad, 0xf1cde, 0x129dc4, 0x119b86, 0x133707, 0x11fd96,

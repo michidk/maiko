@@ -12,7 +12,7 @@ type Picker = unsafe extern "C" fn(*mut c_char, usize) -> c_int;
 static PICKER: Mutex<Option<Picker>> = Mutex::new(None);
 #[unsafe(no_mangle)]
 pub static mut rg_exe_variant: u32 = 0;
-// Read by the translated code: RG_SKIP_JUMP and the startup book (tools/pipeline.py).
+// Read by the translated code: RG_SKIP_JUMP and the startup book (crates/patcher/src/finish.rs).
 #[unsafe(no_mangle)]
 pub static mut rg_skip_intro: u32 = 0;
 #[unsafe(no_mangle)]

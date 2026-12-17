@@ -67,12 +67,12 @@ Releases deploy the site. `.github/workflows/pages.yml` redeploys main against t
 The release workflow builds the kits; no game file is involved. To build them locally:
 
 ```sh
-python3 -m tools.build_kits --output kits
+cargo xtask kits --output kits
 ```
 
-This writes `maiko-runtime-kit-linux.zip`, `maiko-runtime-kit-windows.zip`, `maiko-runtime-kit-macos.zip` and their `SHA256SUMS`. It needs Docker, Bun, Rust with `rustup`, Git, curl, patch, tar, CMake, Ninja and a native C++ compiler. The first run builds the WebAssembly compilers (`maiko-kit tools` and `maiko-kit tools-macos`: checksum-pinned LLVM 19.1.0, WASI SDK 29 and browser-d sources), which takes hours; later runs reuse `.cache/client-toolchain` and `.cache/client-macos-toolchain`. `MAIKO_JOBS` sets the compiler build's parallel jobs (default 2).
+This writes `maiko-runtime-kit-linux.zip`, `maiko-runtime-kit-windows.zip`, `maiko-runtime-kit-macos.zip`, `maiko-runtime-kit-web.zip` and their `SHA256SUMS`. It needs Docker, Bun, Rust with `rustup`, Git, curl, patch, tar, CMake, Ninja and a native C++ compiler. The first run builds the WebAssembly compilers (`maiko-kit tools` and `maiko-kit tools-macos`: checksum-pinned LLVM 19.1.0, WASI SDK 29 and browser-d sources), which takes hours; later runs reuse `.cache/client-toolchain` and `.cache/client-macos-toolchain`. `MAIKO_JOBS` sets the compiler build's parallel jobs (default 2).
 
-With `--exe /path/to/RGFX.EXE` (and Wasmtime), the script also builds a package from every kit through the website's real worker under Bun (`tools/browser_build.mjs`) and through the CLI, as a local end-to-end check.
+With `--exe /path/to/RGFX.EXE` (and Wasmtime), the command also builds a package from every kit through the website's real worker under Bun (`tools/browser_build.mjs`) and the Linux and Windows packages through the CLI, as a local end-to-end check.
 
 The notice files that have no source in the repository, and the Mac notices (`LICENSES.txt`), are carried forward from the latest release's kits, checked against that release's `SHA256SUMS`.
 

@@ -108,6 +108,18 @@ fn u32_at(bytes: &[u8], offset: usize) -> Result<u32> {
 }
 
 impl Image {
+    pub fn entry_point(&self) -> Result<u32> {
+        let header = u32_at(&self.raw, 0x3c)? as usize;
+        let number = u32_at(&self.raw, header + 24)? as usize;
+        let object = self
+            .objects
+            .get(number.wrapping_sub(1))
+            .ok_or("Invalid LE entry object")?;
+        object
+            .base
+            .checked_add(u32_at(&self.raw, header + 28)?)
+            .ok_or("LE entry overflow".into())
+    }
     pub fn load(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > MAX_IMAGE {
             return Err("RGFX.EXE exceeds the 32 MiB input limit".into());

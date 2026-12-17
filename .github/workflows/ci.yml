@@ -26,6 +26,6 @@ jobs:
           cargo clippy -p maiko-host --features llasm --target wasm32-unknown-unknown --locked -- -D warnings
           cargo test --workspace --locked
           sh tests/check_portable.sh
-          python3 tests/check_patch_tables.py
-          python3 -m tools.audit_runtime --check
+          cargo xtask check-patch-tables
+          cargo xtask audit-runtime --check
           bun test web

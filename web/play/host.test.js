@@ -30,6 +30,14 @@ function mounted() {
   host.attach(memory, null);
 }
 
+test('native and browser storage agree on writable paths', async () => {
+  const cases = await Bun.file(new URL('../../tests/storage-paths.tsv', import.meta.url)).text();
+  for (const line of cases.trimEnd().split('\n')) {
+    const [action, path] = line.split('\t');
+    expect(host.writable(path), path).toBe(action === 'allow');
+  }
+});
+
 test('the game may write only its own files in its folder', () => {
   for (const name of ['SYSTEM.INI', 'logbook.txt', 'SAVEGAME', 'SaveGame/SAVEGAME.001/SAVEGAME.SAV', 'MAPS/ISLAND.TSG']) expect(host.writable(name)).toBe(true);
   for (const name of ['RGFX.EXE', 'fxart/menu.ini', 'MAPS/ISLAND.RGM', 'MAPS/x/Y.TSG', '../SYSTEM.INI']) expect(host.writable(name)).toBe(false);

@@ -185,7 +185,7 @@ pub fn finish(mut files: Files, build: Build) -> Result<Files> {
         // Original: NASM instruments the clip-code entry at 0xD92D0.
         // Replacement: register-preserving CPU-state service. Effect: same
         // rendering diagnostics. Why: NASM ABI wrappers cannot run on ARM64.
-        // Evidence: host service 0x800D92D0 and tests/check_linux_menu.py.
+        // Evidence: host service 0x800D92D0 and crates/xtask/src/probes/menu.rs.
         let entry = "proc rg_clip_code global c_rg_clip_code\n";
         if code.matches(entry).count() > 1 {
             return Err("LLasm clip trace inventory changed".into());
@@ -199,7 +199,7 @@ pub fn finish(mut files: Files, build: Build) -> Result<Files> {
         // Original: 27 instructions load the BIOS clock literal 0x46c.
         // Replacement: pointer-offset address of the host atomic clock.
         // Effect: engine and host share a clock without mapping DOS low memory.
-        // Why: Darwin forbids that mapping. Evidence: pipeline.py's same
+        // Why: Darwin forbids that mapping. Evidence: finish.rs uses the same
         // 27-site inventory and original literal comments required by this regex.
         clocks += clock.find_iter(&code).count();
         let code = clock.replace_all(&code, "${1}${2}rg_bios_ticks");

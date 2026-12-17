@@ -20,7 +20,7 @@ mod macos_tools;
 mod tools;
 #[path = "maiko-kit/web_export.rs"]
 mod web_export;
-const SR: &str = "ac690ddf3010bc3d2c875cb1b5e8da4f53a8d5b3";
+use maiko_patcher::SR_COMMIT as SR;
 /// Parallel build jobs: MAIKO_JOBS, or 2 so a shared machine stays responsive.
 fn jobs() -> String {
     format!(

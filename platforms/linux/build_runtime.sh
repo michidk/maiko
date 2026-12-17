@@ -23,7 +23,7 @@ link -no-pie /tests/linux_abi.c abi-entry.o abi-test.o -o linux-abi
 link -no-pie /tests/linux_platform.c -o linux-platform
 ./linux-platform
 link -no-pie /tests/cd_image.c -o cd-image-test
-python3 /tests/check_cd_image.py /work/cd-image-test
+xtask check-cd-image /work/cd-image-test
 # Without a sound device the output mixes silently in real time, so the stream still drains.
 link /tests/audio_stream.c -o audio-stream
 ./audio-stream
@@ -35,8 +35,6 @@ sh /linux/check_functions.sh
 nm -n redguard-native > linux-symbols.txt
 ldd redguard-native > linux-dependencies.txt
 link -no-pie /tests/installed_movies.c -o installed-movies
-python3 - <<'PYTEST'
-import subprocess,tempfile
-with tempfile.TemporaryDirectory() as directory:
-    subprocess.run(['/work/installed-movies'],cwd=directory,check=True)
-PYTEST
+directory=$(mktemp -d)
+trap 'rm -rf "$directory"' EXIT HUP INT TERM
+(cd "$directory" && /work/installed-movies)

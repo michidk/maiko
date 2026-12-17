@@ -6,7 +6,7 @@ For a runnable package from your own installation, use the [client-side browser 
 
 - Rust through [rustup](https://rustup.rs/). `rust-toolchain.toml` pins the compiler.
 - ALSA (`libasound2-dev`) and udev (`libudev-dev`) development libraries for the runtime tests on Linux.
-- Python 3.11 and a C/C++ compiler for the existing independent interface tests.
+- A C/C++ compiler for the existing independent interface tests.
 - Bun for the static website.
 
 ## Checks without game files
@@ -17,8 +17,8 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo clippy -p maiko-host --features llasm --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --locked
 sh tests/check_portable.sh
-python3 tests/check_patch_tables.py
-python3 -m tools.audit_runtime --check
+cargo xtask check-patch-tables
+cargo xtask audit-runtime --check
 bun install --frozen-lockfile
 bun test web
 ```
@@ -37,6 +37,25 @@ Pages deployment.
 The runtime and package builders have command-line help for their supported options. Downloaded dependencies and generated output stay in ignored `.cache/` and `artifacts/` directories. Original installations and media are read-only inputs. Generated packages are for the owner's local use and must not be uploaded as release assets.
 
 A Linux or Wine check does not establish real-Windows acceptance. Dummy audio and software rendering checks do not establish hardware playback or rendering.
+
+## Development commands
+
+Run `cargo xtask --help` from the repository root. Add the WebAssembly target with `rustup target add wasm32-unknown-unknown` before the source checks. The patch-table and runtime checks can also be run together with `cargo xtask verify`.
+
+For an owned installation, inspect the executable or generate native assembly locally. The first translation needs Git, tar, timeout and a C/C++ toolchain. Use `--sr PATH` to reuse an already patched SR binary.
+
+```sh
+cargo xtask inspect --install /path/to/Redguard
+cargo xtask translate --install /path/to/Redguard
+cargo xtask translate-llasm --install /path/to/Redguard
+```
+
+Use the native translation directory printed by the command for desktop builds. Omit `--link-only` and supply `--menu-autosave PATH` to exercise a disposable menu scenario. See `cargo xtask build-linux --help` for gameplay, movie and save checks. The Windows development command runs under Wine.
+
+```sh
+cargo xtask build-linux artifacts/native-ID --install /path/to/Redguard --link-only
+cargo xtask build-windows artifacts/native-ID --install /path/to/Redguard --link-only
+```
 
 ## Local development containers
 

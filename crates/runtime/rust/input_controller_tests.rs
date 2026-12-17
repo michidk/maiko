@@ -4,7 +4,7 @@ use super::*;
 use gilrs::Button;
 
 fn scans(input: &mut Input) -> Vec<u8> {
-    input.queue.drain(..).collect()
+    input.state.queue.drain(..).collect()
 }
 
 /// The keys of every pad, as the input layer receives them after each pad event.
@@ -13,10 +13,10 @@ fn apply(input: &mut Input, pads: &[Pad]) {
     for pad in pads {
         pad.keys(&mut keys);
     }
-    if input.focused {
-        input.apply_controller(keys);
+    if input.state.focused {
+        input.state.apply_controller(keys);
     } else {
-        input.apply_controller([false; 512]);
+        input.state.apply_controller([false; 512]);
     }
 }
 
@@ -28,7 +28,10 @@ fn press(input: &mut Input, pads: &mut [Pad], pad: usize, button: Button, down: 
 #[test]
 fn every_button_presses_its_key_once_and_releases_it() {
     let mut input = Input {
-        focused: true,
+        state: InputState {
+            focused: true,
+            ..InputState::default()
+        },
         ..Input::default()
     };
     let mut pads = [Pad::default()];
@@ -81,7 +84,10 @@ fn the_stick_ignores_drift_and_does_not_chatter() {
     assert_eq!(direction(0.3, 1), 0);
     assert_eq!(direction(-1.0, 0), -1);
     let mut input = Input {
-        focused: true,
+        state: InputState {
+            focused: true,
+            ..InputState::default()
+        },
         ..Input::default()
     };
     let mut pads = [Pad::default()];
@@ -103,26 +109,29 @@ fn the_stick_ignores_drift_and_does_not_chatter() {
 #[test]
 fn keyboard_and_pads_share_keys_across_focus_and_hotplug() {
     let mut input = Input {
-        focused: true,
+        state: InputState {
+            focused: true,
+            ..InputState::default()
+        },
         ..Input::default()
     };
     let mut pads = vec![Pad::default()];
     // Either source may release first without releasing the other's hold.
-    input.keyboard(0x39, true, false);
+    input.state.keyboard(0x39, true, false);
     assert_eq!(scans(&mut input), [0x39]);
     press(&mut input, &mut pads, 0, Button::South, true);
     assert!(scans(&mut input).is_empty());
-    input.keyboard(0x39, false, false);
+    input.state.keyboard(0x39, false, false);
     assert!(scans(&mut input).is_empty());
     press(&mut input, &mut pads, 0, Button::South, false);
     assert_eq!(scans(&mut input), [0xb9]);
     press(&mut input, &mut pads, 0, Button::South, true);
-    input.keyboard(0x39, true, false);
+    input.state.keyboard(0x39, true, false);
     press(&mut input, &mut pads, 0, Button::South, false);
     assert_eq!(scans(&mut input), [0x39]);
-    input.keyboard(0x39, true, true);
+    input.state.keyboard(0x39, true, true);
     assert_eq!(scans(&mut input), [0x39], "keyboard repeats are preserved");
-    input.keyboard(0x39, false, false);
+    input.state.keyboard(0x39, false, false);
     assert_eq!(scans(&mut input), [0xb9]);
 
     // Losing focus releases everything; returning restores what the pads still hold.
@@ -132,7 +141,7 @@ fn keyboard_and_pads_share_keys_across_focus_and_hotplug() {
     assert_eq!(scans(&mut input), [0xb9]);
     press(&mut input, &mut pads, 0, Button::West, true);
     assert!(scans(&mut input).is_empty());
-    input.focused = true;
+    input.state.focused = true;
     apply(&mut input, &pads);
     assert_eq!(scans(&mut input), [0x1d, 0x39]);
     press(&mut input, &mut pads, 0, Button::West, false);
@@ -150,5 +159,5 @@ fn keyboard_and_pads_share_keys_across_focus_and_hotplug() {
     pads.clear();
     apply(&mut input, &pads);
     assert_eq!(scans(&mut input), [0xb9]);
-    assert!(!input.held.iter().any(|held| *held));
+    assert!(!input.state.held.iter().any(|held| *held));
 }

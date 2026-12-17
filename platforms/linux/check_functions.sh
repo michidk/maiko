@@ -11,7 +11,7 @@ for name in clip numeric heap directory input rob_vertex file_read animation_fla
     elif [ "$name" = input ]; then
         xvfb-run -a ./original-$name
     elif [ "$name" = close ]; then
-        xvfb-run -a python3 /tests/check_original_shutdown.py
+        xvfb-run -a xtask check-original-shutdown
     else
         ./original-$name
     fi
@@ -19,12 +19,4 @@ done
 $cc /tests/native_timing.c /work/libmaiko_runtime.a -Wl,--gc-sections $native_libs -ldl -pthread -lm -o linux-timing
 ./linux-timing
 $cc /tests/linux_fault.c $objects -Wl,--gc-sections -no-pie $native_libs -ldl -pthread -lm -o linux-fault
-python3 - <<'PY'
-import subprocess
-for args in [[],['--worker']]:
-    result=subprocess.run(['./linux-fault']+args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=10)
-    print(result.stdout)
-    assert result.returncode==3
-    assert result.stdout.count('BLOCKED Linux signal=0000000000000004')==1
-print('PASS Linux original UD2 diagnostic and exit3 on main and worker threads')
-PY
+xtask check-linux-fault

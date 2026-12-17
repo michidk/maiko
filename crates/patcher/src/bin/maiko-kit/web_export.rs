@@ -94,9 +94,11 @@ pub(super) fn export(mac_kit: &Path, revision: &str, output: &Path) -> Result<()
             .ok_or("Missing compiler notices")?,
     );
     notices.extend(b"\nLLVM-box v19.1.0-build1, breeze833/clang-wasi, LLVM 19.1.0, Apache-2.0 WITH LLVM-exception.\nhttps://github.com/breeze833/clang-wasi/releases/tag/v19.1.0-build1\n");
-    notices.extend(run(Command::new("python3").args([
-        "-c",
-        "from tools.rust_licenses import notices; print(notices('wasm32-unknown-unknown'))",
+    notices.extend(run(Command::new("cargo").args([
+        "xtask",
+        "licenses",
+        "--target",
+        "wasm32-unknown-unknown",
     ]))?);
     files.insert("runtime/LICENSES.txt".into(), notices);
     super::write_kit(

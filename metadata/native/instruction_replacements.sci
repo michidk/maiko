@@ -5,7 +5,7 @@
 # block above an entry explains what the original does, what replaces it, why and where the
 # evidence is. `# sha256:` is the SHA-256 of the original bytes; the build refuses to run if
 # the image at that address differs. Comment lines and blank lines are removed before the
-# file is given to the translator (tools/pipeline.py, read_replacements).
+# file is given to the translator (crates/patcher/src/prepare.rs, parse_table).
 #
 # Keep this documentation current: a new entry needs Original, Replacement, Effect, Why and
 # Evidence lines and a sha256 line, or the build stops. Entries that share one comment block
@@ -272,7 +272,7 @@ loc_BCB2D,2,mov eax,[eax]|test eax,eax|jz loc_BCB4F
 # Replacement: when EDX is null, jump to loc_163386; otherwise the original MOV.
 # Effect: an actor whose script counter is null restarts its script instead of faulting. Every non-null script runs exactly as before.
 # Why: DOS lets the read at address 0 succeed, returning a byte of low memory; a native process faults. Which opcode that byte decodes to, and so what DOS did, has not been measured. Restarting is the interpreter's own response to an unusable opcode.
-# Evidence: reproduces deterministically by loading world 14 (VILE.RGM) and playing for about 25 seconds with tests/probe_world_wander.py; faults at address 0 with EDX = 0.
+# Evidence: reproduces deterministically by loading world 14 (VILE.RGM) and playing for about 25 seconds with cargo xtask probe-world-wander; faults at address 0 with EDX = 0.
 # Open: find which actor has the null counter and whether DOS left it null too.
 # sha256: 7891d3d56ef3106aec0998ecabbc1d924863e15a03a4fd3ff312f341f9b58c68
 loc_1631B1,2,test edx,edx|jz loc_163386|mov al,[edx]
@@ -282,7 +282,7 @@ loc_1631B1,2,test edx,edx|jz loc_163386|mov al,[edx]
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on, instead of continuing with wrong behavior.
 # Why: neither the translator nor the runtime has a 16-bit execution model. These four sites are in unsupported mixed-mode system code and are not reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c; twelve such traps remain in the native build.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c; twelve such traps remain in the native build.
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
 loc_135EEC,6,ud2 ; unsupported transition to 16-bit code; must fail if executed
 # sha256: ff1adf1d1bd5d6b819e6111ce361fd9b9b191a057b77871ae88827b3b6487a04
@@ -297,7 +297,7 @@ loc_1361F2,6,ud2 ; unsupported 16-bit transition
 # Replacement: UD2.
 # Effect: reaching the site raises an invalid-instruction fault, which the native fault reporter prints and stops on.
 # Why: LSL and LAR need a guest descriptor model, SIDT needs a guest interrupt descriptor table, and HLT has no meaning in a native process. None is reached during normal play.
-# Evidence: tests/check_original_fault.py; tests/original_fault.c.
+# Evidence: crates/xtask/src/fixtures/mod.rs; tests/original_fault.c.
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca
 loc_127C9A,3,ud2 ; LSL needs a guest descriptor model
 # sha256: 60cbe1165c0f7184a47c68b9418ad25066b5dfa06cacfa4bbd86e3ec1dcf13ca

@@ -1,10 +1,10 @@
 Patch: SR LLasm instruction coverage for Redguard
-Upstream: M-HT/SR at SR_COMMIT in tools/pipeline.py.
+Upstream: M-HT/SR at SR_COMMIT in crates/patcher/src/lib.rs.
 Original: the LLVM backend rejects BSWAP and several x87 instructions used by Redguard, and does not apply guest rounding modes in its integer conversions. Scalar x87 stores leave their result in tmp0, which a relocated, scaled destination address calculation overwrites.
 Replacement: emit the missing operations and extend upstream floating helpers. Preserve scalar floating, integer, control-word and status-word store results in tmp1 before calculating their destination address. FSCALE truncates ST(1) independently of the rounding mode and scales ST(0) without popping. The inherited x87 model uses double precision and incomplete exception state.
 Effect: extends native LLVM translation without suppressing unresolved flags or interpreting guest code. Give orphan instruction runs after a terminating return their own address-labelled procedure, and close fall-through runs with an explicit tail call before a forced entry. Emit code aliases before data relocations that reference them. Accept relocated procedure/data addresses in ADD through the existing offset-address operand conversion. Preserve a NOP for optimized self logical operations so a valid instruction never becomes an empty output error.
 Why: both Darwin architectures use the upstream LLasm backend.
-Evidence: tests/llasm_opcodes.py and tests/llasm_execution.c exercise emitted instructions and offset memory, including relocated indexed x87 stores at zero and nonzero indices. The original camera translation stores at 0xE46AC were emitted as FSTP_FLOAT followed by shl tmp0 and store tmp0, producing a zero translation instead of the native backend's nonzero values. Rust helper tests compare MMX, rotates and shifts with x86 hardware. Darwin cross-linking does not establish Mac execution.
+Evidence: crates/xtask/src/fixtures/llasm.rs and tests/llasm_execution.c exercise emitted instructions and offset memory, including relocated indexed x87 stores at zero and nonzero indices. The original camera translation stores at 0xE46AC were emitted as FSTP_FLOAT followed by shl tmp0 and store tmp0, producing a zero translation instead of the native backend's nonzero values. Rust helper tests compare MMX, rotates and shifts with x86 hardware. Darwin cross-linking does not establish Mac execution.
 
 --- a/SR/udis86_dep.c
 +++ b/SR/udis86_dep.c
