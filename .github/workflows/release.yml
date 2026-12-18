@@ -79,6 +79,13 @@ jobs:
         env:
           MAIKO_JOBS: '4'
         run: cargo xtask kits --output kits
+      - name: Keep build logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: kit-build-logs
+          path: artifacts
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: kits
