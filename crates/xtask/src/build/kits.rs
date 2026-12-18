@@ -2,7 +2,6 @@ use super::*;
 use std::io::Read;
 use zip::ZipArchive;
 
-const TARGETS: [&str; 4] = ["linux", "windows", "macos", "web"];
 const RELEASE: &str = "https://github.com/michidk/maiko/releases/latest/download";
 fn asset(platform: &str) -> String {
     format!("maiko-runtime-kit-{platform}.zip")
@@ -150,24 +149,19 @@ fn native_runtime(scratch: &Path, platform: &str, built: &Path, dest: &Path) -> 
         }
         std::io::copy(&mut file, &mut File::create(dest.join(leaf))?)?;
     }
-    refresh_notices(
-        &mut seed,
-        if platform == "windows" {
-            WINDOWS
-        } else {
-            LINUX
-        },
-        dest,
-    )?;
+    let platform = super::platform(platform)?;
+    refresh_notices(&mut seed, platform.triple, dest)?;
     fs::copy(
-        Path::new("platforms").join(platform).join("README.txt"),
+        Path::new("platforms")
+            .join(platform.name)
+            .join("README.txt"),
         dest.join("README.txt"),
     )?;
-    let launcher = if platform == "windows" {
-        "launcher.exe"
-    } else {
-        "maiko"
-    };
+    let launcher = platform
+        .desktop
+        .as_ref()
+        .context("Expected a native desktop target")?
+        .launcher;
     fs::copy(built.join(launcher), dest.join(launcher))?;
     Ok(())
 }
@@ -209,7 +203,8 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
         }
     }
     fs::create_dir_all(output)?;
-    for platform in ["windows", "linux"] {
+    for platform in PLATFORMS.iter().filter(|p| p.desktop.is_some()) {
+        let platform = platform.name;
         let inputs = scratch.join(format!("inputs-{platform}"));
         link_inputs(platform, &inputs)?;
         let runtime = scratch.join(format!("runtime-{platform}"));
@@ -228,7 +223,11 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
         ..Default::default()
     })?;
     let runtime = backend.join("runtime");
-    refresh_notices(&mut seed(scratch, "macos")?, ARM_MAC, &runtime)?;
+    refresh_notices(
+        &mut seed(scratch, "macos")?,
+        super::platform("macos")?.triple,
+        &runtime,
+    )?;
     let mac = output.join(asset("macos"));
     checked(
         Command::new(&tool)
@@ -250,8 +249,8 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
         verify(&tool, output, exe, wasmtime, scratch)?;
     }
     let mut sums = String::new();
-    for platform in TARGETS {
-        let name = asset(platform);
+    for platform in &PLATFORMS {
+        let name = asset(platform.name);
         sums.push_str(&format!("{}  {name}\n", digest(&output.join(&name))?));
     }
     fs::write(output.join("SHA256SUMS"), &sums)?;
@@ -277,7 +276,8 @@ fn verify(tool: &Path, output: &Path, exe: &Path, wasmtime: &Path, scratch: &Pat
             .arg(&pkg)
             .arg(target_dir()?.join(WEB).join("release/maiko_patcher.wasm")),
     )?;
-    for target in TARGETS {
+    for platform in &PLATFORMS {
+        let target = platform.name;
         let kit = output.join(asset(target));
         let work = scratch.join(format!("worker-{target}"));
         fs::create_dir(&work)?;
@@ -285,7 +285,7 @@ fn verify(tool: &Path, output: &Path, exe: &Path, wasmtime: &Path, scratch: &Pat
             fs::copy(Path::new("web").join(name), work.join(name))?;
         }
         checked(Command::new("cp").arg("-R").arg(&pkg).arg(work.join("pkg")))?;
-        if matches!(target, "macos" | "web") {
+        if platform.desktop.is_none() {
             checked(
                 Command::new(tool)
                     .arg("web-tools")
@@ -304,7 +304,7 @@ fn verify(tool: &Path, output: &Path, exe: &Path, wasmtime: &Path, scratch: &Pat
                 .arg(exe)
                 .arg(scratch.join(format!("browser-{target}{suffix}"))),
         )?;
-        if matches!(target, "windows" | "linux") {
+        if platform.desktop.is_some() {
             checked(
                 Command::new(tool.with_file_name("maiko-patcher"))
                     .args(["build", "--input"])
@@ -327,6 +327,17 @@ mod tests {
     use std::io::Write;
     use zip::{ZipWriter, write::SimpleFileOptions};
 
+    #[test]
+    fn every_patcher_target_has_exactly_one_kit_platform() {
+        use maiko_patcher::kit::Target;
+        let targets: Vec<_> = PLATFORMS
+            .iter()
+            .map(|p| Target::parse(p.name).unwrap())
+            .collect();
+        for target in [Target::Linux, Target::Windows, Target::Macos, Target::Web] {
+            assert_eq!(targets.iter().filter(|t| **t == target).count(), 1);
+        }
+    }
     #[test]
     fn release_seed_must_match_its_own_checksum() -> Result<()> {
         let temp = tempfile::tempdir()?;

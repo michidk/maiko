@@ -196,6 +196,57 @@ fn download(url: &str, dest: &Path, expected: Option<&str>) -> Result<()> {
     Ok(())
 }
 
+/// One release kit: its name, the Rust target whose license notices it ships and, for Linux and
+/// Windows, how it is linked. The macOS kit comes from the macOS backend and the web kit from the
+/// macOS kit; both need the browser's own tools.
+pub struct Platform {
+    pub name: &'static str,
+    pub triple: &'static str,
+    pub desktop: Option<Link>,
+}
+/// A desktop kit is linked from link inputs in this container image and carries this launcher.
+pub struct Link {
+    pub image: &'static str,
+    pub memory: &'static str,
+    pub launcher: &'static str,
+}
+pub const PLATFORMS: [Platform; 4] = [
+    Platform {
+        name: "linux",
+        triple: LINUX,
+        desktop: Some(Link {
+            image: LINUX_IMAGE,
+            memory: "3g",
+            launcher: "maiko",
+        }),
+    },
+    Platform {
+        name: "windows",
+        triple: WINDOWS,
+        desktop: Some(Link {
+            image: IMAGE,
+            memory: "4g",
+            launcher: "launcher.exe",
+        }),
+    },
+    Platform {
+        name: "macos",
+        triple: ARM_MAC,
+        desktop: None,
+    },
+    Platform {
+        name: "web",
+        triple: WEB,
+        desktop: None,
+    },
+];
+pub fn platform(name: &str) -> Result<&'static Platform> {
+    PLATFORMS
+        .iter()
+        .find(|platform| platform.name == name)
+        .with_context(|| format!("unknown kit platform {name}"))
+}
+
 /// Shared by the full desktop game build and game-free link input export.
 pub struct Desktop {
     pub triple: &'static str,
@@ -205,19 +256,22 @@ pub struct Desktop {
     pub image_id: Value,
 }
 impl Desktop {
-    pub fn load(platform: &str) -> Result<Self> {
-        use maiko_patcher::kit::Target;
-        let target = Target::parse(platform).map_err(anyhow::Error::msg)?;
+    pub fn load(name: &str) -> Result<Self> {
+        let platform = platform(name)?;
+        let link = platform
+            .desktop
+            .as_ref()
+            .context("Expected a native desktop target")?;
         let base = ensure_tool_image()?;
-        let (triple, image, memory, image_id) = match target {
-            Target::Linux => (LINUX, LINUX_IMAGE, "3g", json!(ensure_linux_image()?)),
-            Target::Windows => (WINDOWS, IMAGE, "4g", base["image_id"].clone()),
-            _ => anyhow::bail!("Expected a native desktop target"),
+        let image_id = if link.image == LINUX_IMAGE {
+            json!(ensure_linux_image()?)
+        } else {
+            base["image_id"].clone()
         };
         Ok(Self {
-            triple,
-            image,
-            memory,
+            triple: platform.triple,
+            image: link.image,
+            memory: link.memory,
             base,
             image_id,
         })
