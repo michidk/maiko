@@ -8,6 +8,19 @@
   "ignoreTests": false,
   "packageRules": [
     {
+      "description": "Keep the lockfile on the zip release selected by the release-age policy",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["zip"],
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "Linux packages retain the supported glibc 2.36 baseline",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["debian"],
+      "matchFileNames": ["platforms/linux/Dockerfile"],
+      "allowedVersions": "/^12(?:[.-]|$)/"
+    },
+    {
       "description": "Keep Rust packages together across runtime and test dependency types",
       "matchManagers": ["cargo"],
       "matchUpdateTypes": ["minor", "patch"],

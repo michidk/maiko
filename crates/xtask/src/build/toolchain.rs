@@ -1,6 +1,6 @@
 use super::*;
 pub const IMAGE: &str = "redguard-recomp-tools:trixie";
-pub const LINUX_IMAGE: &str = "redguard-recomp-linux:trixie";
+pub const LINUX_IMAGE: &str = "redguard-recomp-linux:bookworm";
 
 pub fn mount_root() -> Result<PathBuf> {
     Ok(env::var_os("MAIKO_MOUNT_ROOT")
@@ -19,7 +19,7 @@ pub fn container_xtask() -> Result<PathBuf> {
             || fs::read_to_string("/etc/os-release")
                 .unwrap_or_default()
                 .lines()
-                .any(|s| s == "VERSION_CODENAME=trixie"))
+                .any(|s| s == "VERSION_CODENAME=bookworm"))
     {
         return Ok(env::current_exe()?);
     }

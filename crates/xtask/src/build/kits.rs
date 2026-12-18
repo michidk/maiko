@@ -123,7 +123,7 @@ fn native_runtime(scratch: &Path, platform: &str, built: &Path, dest: &Path) -> 
     let mut seed = seed(scratch, platform)?;
     for index in 0..seed.len() {
         let mut file = seed.by_index(index)?;
-        if file.is_dir() || !file.name().starts_with("runtime/") {
+        if file.is_dir() || !file.name()?.starts_with("runtime/") {
             continue;
         }
         let path = file.enclosed_name().context("unsafe release kit path")?;
