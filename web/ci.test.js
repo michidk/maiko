@@ -24,3 +24,11 @@ test('Renovate keeps exact WebAssembly dependencies in one update', () => {
   expect(config.ignoreTests).toBe(false);
   expect(config.packageRules.find(rule => rule.groupSlug === 'rust-toolchain').automerge).toBe(false);
 });
+
+test('PR title validation runs without the restricted privileged event', () => {
+  const workflow = read('.github/workflows/pr-title.yml');
+  expect(workflow).toContain('  pull_request:');
+  expect(workflow).not.toContain('pull_request_target:');
+  expect(workflow).not.toContain('statuses: write');
+  expect(workflow).toContain('PR_TITLE: ${{ github.event.pull_request.title }}');
+});
