@@ -54,8 +54,10 @@ pub fn package(source: &Path, output: &Path) -> io::Result<()> {
                 "Maiko Mac Runtime/{}",
                 relative.to_string_lossy().replace('\\', "/")
             );
-            let options =
-                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            // zip 9 defaults the host to DOS on Windows, which drops these Unix modes.
+            let options = SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Deflated)
+                .system(zip::System::Unix);
             #[cfg(unix)]
             let original_mode = {
                 use std::os::unix::fs::PermissionsExt;

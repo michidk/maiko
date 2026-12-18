@@ -145,6 +145,8 @@ pub fn zip(files: &Files, executable: Option<&str>) -> Result<Vec<u8>> {
         };
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
+            // zip 9 defaults the host to DOS on Windows, which drops these Unix modes.
+            .system(zip::System::Unix)
             .unix_permissions(mode);
         zip.start_file(name, options)
             .map_err(|error| error.to_string())?;
