@@ -3,10 +3,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     nasm gcc g++ gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 \
     xvfb xauth libgl1-mesa-dri libglx-mesa0 curl ca-certificates \
     && base=https://dl.winehq.org/wine-builds/debian/pool/main/w/wine \
-    && curl -fsSL "$base/wine-stable-amd64_10.0.0.0~bookworm-1_amd64.deb" -o /tmp/wine-amd64.deb \
-    && curl -fsSL "$base/wine-stable_10.0.0.0~bookworm-1_amd64.deb" -o /tmp/wine-common.deb \
-    && echo "57ea31156f508dfba175eb2db3467346aaa9b0ca948785959ac67778cfdac42b  /tmp/wine-amd64.deb" | sha256sum -c - \
-    && echo "69ca6a124fa8dfaf9cc2467d2fbcaf4e2edf7b5f641d66765fd3b22a120210e4  /tmp/wine-common.deb" | sha256sum -c - \
+    && curl -fsSL "$base/wine-stable-amd64_10.0.0.0~trixie-1_amd64.deb" -o /tmp/wine-amd64.deb \
+    && curl -fsSL "$base/wine-stable_10.0.0.0~trixie-1_amd64.deb" -o /tmp/wine-common.deb \
+    && echo "efa44e3f504219c8807fce052645c6a2fe2138b525c8cb8c6c0f5068af05e368  /tmp/wine-amd64.deb" | sha256sum -c - \
+    && echo "0b3d9379b93c65185d0463f3fe204309db5b3e4babea4fbae9773d3b9b054d6d  /tmp/wine-common.deb" | sha256sum -c - \
     && apt-get install -y --no-install-recommends /tmp/wine-amd64.deb \
     && dpkg-deb -x /tmp/wine-common.deb / \
     && mkdir -p /usr/lib/wine \
