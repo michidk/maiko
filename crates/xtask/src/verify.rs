@@ -118,3 +118,76 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod ci_configuration {
+    use regex::Regex;
+    use std::{fs, path::PathBuf};
+
+    fn root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn workflows_install_the_repository_compiler() {
+        let root = root();
+        let toolchain = fs::read_to_string(root.join("rust-toolchain.toml")).unwrap();
+        let channel = Regex::new(r#"(?m)^channel = "([^"]+)""#).unwrap();
+        let channel = &channel.captures(&toolchain).unwrap()[1];
+        let version = Regex::new(r#"toolchain: ['"]([^'"]+)['"]"#).unwrap();
+        for entry in fs::read_dir(root.join(".github/workflows")).unwrap() {
+            let path = entry.unwrap().path();
+            let source = fs::read_to_string(&path).unwrap();
+            for capture in version.captures_iter(&source) {
+                assert_eq!(&capture[1], channel, "{}", path.display());
+            }
+        }
+        let source = fs::read_to_string(root.join(".github/workflows/ci.yml")).unwrap();
+        assert!(source.contains("targets: wasm32-unknown-unknown"));
+    }
+
+    #[test]
+    fn renovate_updates_exact_binding_dependencies_together() {
+        let source = fs::read_to_string(root().join(".github/renovate.json5")).unwrap();
+        let config: serde_json::Value = serde_json::from_str(&source).unwrap();
+        let rules = config["packageRules"].as_array().unwrap();
+        let family = rules
+            .iter()
+            .find(|r| r["groupSlug"] == "webassembly-bindings")
+            .unwrap();
+        for name in [
+            "wasm-bindgen",
+            "wasm-bindgen-cli-support",
+            "wasm-bindgen-cli",
+            "wasm-bindgen-futures",
+            "js-sys",
+            "web-sys",
+        ] {
+            assert!(
+                family["matchPackageNames"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p == name),
+                "{name}"
+            );
+        }
+        assert_eq!(config["ignoreTests"], false);
+        assert_eq!(
+            rules
+                .iter()
+                .find(|r| r["groupSlug"] == "rust-toolchain")
+                .unwrap()["automerge"],
+            false
+        );
+    }
+
+    #[test]
+    fn title_validation_uses_the_normal_pr_event() {
+        let source = fs::read_to_string(root().join(".github/workflows/pr-title.yml")).unwrap();
+        assert!(source.contains("  pull_request:"));
+        assert!(!source.contains("pull_request_target:"));
+        assert!(!source.contains("statuses: write"));
+        assert!(source.contains("PR_TITLE: ${{ github.event.pull_request.title }}"));
+    }
+}
