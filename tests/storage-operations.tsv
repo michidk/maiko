@@ -1,0 +1,38 @@
+# File operations run in order against native storage (crates/runtime/rust/files.rs) and the browser
+# host (web/play/host.test.js); both must give the game the same DOS result (0 success, 2 not found,
+# 5 access denied). write creates or truncates, open is a write without create, rename refuses an
+# existing target, and read's argument is the expected content (\0 is a zero byte).
+mkdir	SAVEGAME		0
+mkdir	SAVEGAME		5
+mkdir	SAVEGAME/MISSING/SLOT		2
+write	SAVEGAME/MISSING/A.SAV	x	2
+open	SAVEGAME/A.SAV		2
+read	SAVEGAME/A.SAV		2
+write	SAVEGAME/A.SAV	hello	0
+read	SAVEGAME/A.SAV	hello	0
+write	SAVEGAME/A.SAV	hi	0
+read	SAVEGAME/A.SAV	hi	0
+setlen	SAVEGAME/A.SAV	5	0
+read	SAVEGAME/A.SAV	hi\0\0\0	0
+setlen	SAVEGAME/A.SAV	1	0
+setlen	SAVEGAME/A.SAV	3	0
+read	SAVEGAME/A.SAV	h\0\0	0
+open	SAVEGAME		5
+mkdir	SAVEGAME/A.SAV		5
+write	SAVEGAME/B.SAV	other	0
+rename	SAVEGAME/A.SAV	SAVEGAME/B.SAV	5
+read	SAVEGAME/A.SAV	h\0\0	0
+read	SAVEGAME/B.SAV	other	0
+rename	SAVEGAME/A.SAV	SAVEGAME/MISSING/A.SAV	2
+rename	SAVEGAME/GONE.SAV	SAVEGAME/C.SAV	2
+mkdir	SAVEGAME/SLOT		0
+rename	SAVEGAME/A.SAV	SAVEGAME/SLOT/A.SAV	0
+read	SAVEGAME/A.SAV		2
+read	SAVEGAME/SLOT/A.SAV	h\0\0	0
+rmdir	SAVEGAME/SLOT		5
+remove	SAVEGAME/SLOT/A.SAV		0
+remove	SAVEGAME/SLOT/A.SAV		2
+rmdir	SAVEGAME/SLOT		0
+rmdir	SAVEGAME/SLOT		2
+write	SYSTEM.INI	[screen]	0
+read	SYSTEM.INI	[screen]	0

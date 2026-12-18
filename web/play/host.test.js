@@ -38,6 +38,46 @@ test('native and browser storage agree on writable paths', async () => {
   }
 });
 
+test('native and browser storage agree on file operations', async () => {
+  host.mount([{ path: 'Game/RGFX.EXE', file: new File(['game'], 'RGFX.EXE') }], [], '/install/Game');
+  host.attach(memory, null);
+  const at = path => put(`/install/Game/${path}`);
+  // The DOS error the runtime's dos_error gives each status (files.rs).
+  const dos = status => (status >= 0 ? 0 : status === -2 ? 2 : status === -20 ? 3 : 5);
+  const out = 32000;
+  const file = (path, flags, use) => {
+    const handle = open(`/install/Game/${path}`, flags);
+    if (handle < 0) return handle;
+    const status = use(handle);
+    host.maiko_fs_close(handle);
+    return status;
+  };
+  const run = (op, path, argument) => {
+    switch (op) {
+      case 'mkdir': return [host.maiko_fs_mkdir(...at(path))];
+      case 'rmdir': case 'remove': return [host.maiko_fs_remove(...at(path))];
+      case 'rename': return [host.maiko_fs_rename(...at(path), ...at(argument), 0)];
+      case 'write': return [file(path, 1 | 2 | 8, handle => host.maiko_fs_write(handle, 0, ...put(argument)))];
+      case 'open': return [file(path, 1, () => 0)];
+      case 'setlen': return [file(path, 1, handle => host.maiko_fs_set_len(handle, Number(argument)))];
+      case 'read': {
+        let content;
+        const status = file(path, 0, handle => { content = read(out, host.maiko_fs_read(handle, 0, out, 64)); return 0; });
+        return [status, content];
+      }
+    }
+    throw new Error(`unknown operation: ${op}`);
+  };
+  const cases = await Bun.file(new URL('../../tests/storage-operations.tsv', import.meta.url)).text();
+  for (const line of cases.trimEnd().split('\n').filter(line => !line.startsWith('#'))) {
+    const [op, path, raw, expected] = line.split('\t');
+    const argument = raw.replaceAll('\\0', '\0');
+    const [status, content] = run(op, path, argument);
+    expect(String(dos(status)), line).toBe(expected);
+    if (op === 'read' && status >= 0) expect(content, line).toBe(argument);
+  }
+});
+
 test('the game may write only its own files in its folder', () => {
   for (const name of ['SYSTEM.INI', 'logbook.txt', 'SAVEGAME', 'SaveGame/SAVEGAME.001/SAVEGAME.SAV', 'MAPS/ISLAND.TSG']) expect(host.writable(name)).toBe(true);
   for (const name of ['RGFX.EXE', 'fxart/menu.ini', 'MAPS/ISLAND.RGM', 'MAPS/x/Y.TSG', '../SYSTEM.INI']) expect(host.writable(name)).toBe(false);

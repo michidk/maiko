@@ -587,4 +587,68 @@ mod tests {
         assert!(!dos_name("goggame-123456789.info"));
         assert!(!dos_name("a.b.c"));
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_and_browser_storage_agree_on_file_operations() {
+        use cap_fs_ext::DirExt;
+        use cap_std::{ambient_authority, fs::Dir};
+        use std::ffi::OsStr;
+        let folder = tempfile::tempdir().unwrap();
+        let root = Dir::open_ambient_dir(folder.path(), ambient_authority()).unwrap();
+        let parent = |path: &str| -> io::Result<(Dir, String)> {
+            let (folders, leaf) = path.rsplit_once('/').unwrap_or(("", path));
+            let mut dir = root.try_clone()?;
+            for part in folders.split('/').filter(|part| !part.is_empty()) {
+                dir = dir.open_dir_nofollow(part)?;
+            }
+            Ok((dir, leaf.to_owned()))
+        };
+        let options = |write: bool, create: bool| {
+            let mut options = OpenOptions::new();
+            options
+                .read(!write)
+                .write(write)
+                .create(create)
+                .truncate(create)
+                .follow(FollowSymlinks::No);
+            options
+        };
+        let cases = include_str!("../../../tests/storage-operations.tsv");
+        for line in cases.lines().filter(|line| !line.starts_with('#')) {
+            let [op, path, argument, expected] = line.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("malformed case: {line}");
+            };
+            let argument = argument.replace("\\0", "\0");
+            let mut content = String::new();
+            let result = (|| {
+                let (dir, leaf) = parent(path)?;
+                match op {
+                    "mkdir" => dir.create_dir(&leaf),
+                    "rmdir" => dir.remove_dir(&leaf),
+                    "remove" => dir.remove_file(&leaf),
+                    "rename" => {
+                        let (to, name) = parent(&argument)?;
+                        storage::rename_noreplace(&dir, OsStr::new(&leaf), &to, OsStr::new(&name))
+                    }
+                    "write" => dir
+                        .open_with(&leaf, &options(true, true))?
+                        .write_all(argument.as_bytes()),
+                    "open" => dir.open_with(&leaf, &options(true, false)).map(drop),
+                    "setlen" => dir
+                        .open_with(&leaf, &options(true, false))?
+                        .set_len(argument.parse().unwrap()),
+                    "read" => dir
+                        .open_with(&leaf, &options(false, false))?
+                        .read_to_string(&mut content)
+                        .map(drop),
+                    _ => panic!("unknown operation: {line}"),
+                }
+            })();
+            let code = result.map_or_else(dos_error, |()| 0);
+            assert_eq!(code.to_string(), expected, "{line}");
+            if op == "read" && code == 0 {
+                assert_eq!(content, argument, "{line}");
+            }
+        }
+    }
 }
