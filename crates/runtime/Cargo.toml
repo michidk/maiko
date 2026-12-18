@@ -27,7 +27,7 @@ egui-wgpu = { version = "=0.36.2", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cap-std = "=3.4.5"
-cap-fs-ext = "=3.4.5"
+cap-fs-ext = "=4.0.3"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { version = "=30.0.2", default-features = false, features = ["std", "wgsl", "webgpu"] }
