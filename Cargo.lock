@@ -1674,7 +1674,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "maiko-glide"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "maiko-runtime",
  "rustyglide",
@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "maiko-host"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "maiko-glide",
  "maiko-runtime",
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "maiko-launcher"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "directories",
  "egui",
@@ -1711,7 +1711,7 @@ dependencies = [
 
 [[package]]
 name = "maiko-patcher"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "js-sys",
  "object",
@@ -1727,7 +1727,7 @@ dependencies = [
 
 [[package]]
 name = "maiko-runtime"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -4394,7 +4394,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "1.1.2"
+version = "1.1.3"
 dependencies = [
  "anyhow",
  "clap",
