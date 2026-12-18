@@ -1,7 +1,7 @@
 //! Exercise the SR LLVM backend on Linux and cross-link both Darwin targets.
 use super::*;
 
-const MAC_IMAGE: &str = "redguard-recomp-macos:bookworm";
+const MAC_IMAGE: &str = "redguard-recomp-macos:trixie";
 const PATCHES: [&str; 2] = ["sr-x64.patch", "sr-llasm.patch"];
 const SDK: &str = "MacOSX11.3.sdk.tar.xz";
 const SDK_HASH: &str = "9adc1373d3879e1973d28ad9f17c9051b02931674a3ec2a2498128989ece2cb1";

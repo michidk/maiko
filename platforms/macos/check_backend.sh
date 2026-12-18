@@ -44,7 +44,7 @@ fi
         done
         mac_link() {
             clang++ -target "$arch-apple-macos11" -isysroot /sdk/MacOSX11.3.sdk \
-                -stdlib=libc++ --ld-path=/usr/lib/llvm-14/bin/ld64.lld \
+                -stdlib=libc++ --ld-path=/usr/bin/ld64.lld \
                 -Wl,-platform_version,macos,11.0,11.3 \
                 -Wl,-rpath,@executable_path \
                 "$directory"/*.o "$@" \
@@ -75,7 +75,7 @@ fi
         rm -f "$directory/engine.o"
     done
     mkdir -p /results/runtime
-    llvm-lipo-14 -create /results/redguard-native-x86_64 /results/redguard-native-arm64 \
+    llvm-lipo -create /results/redguard-native-x86_64 /results/redguard-native-arm64 \
         -output /results/runtime/redguard-native
     chmod +x /results/runtime/redguard-native
     # The launcher (maiko-launcher) is a Rust static library; this is its whole C side.
@@ -83,7 +83,7 @@ fi
         > /tmp/launcher_main.c
     for arch in x86_64 arm64; do
         clang -target "$arch-apple-macos11" -isysroot /sdk/MacOSX11.3.sdk \
-            --ld-path=/usr/lib/llvm-14/bin/ld64.lld -Wl,-platform_version,macos,11.0,11.3 \
+            --ld-path=/usr/bin/ld64.lld -Wl,-platform_version,macos,11.0,11.3 \
             /tmp/launcher_main.c \
             "/results/libmaiko-launcher-$arch.a" -framework AppKit -framework ApplicationServices -framework Carbon -framework IOKit \
             -framework QuartzCore -framework CoreGraphics -framework CoreVideo -framework Metal -framework Foundation \
@@ -91,7 +91,7 @@ fi
             -framework UniformTypeIdentifiers -lobjc \
             -liconv -lresolv -o "/results/maiko-$arch"
     done
-    llvm-lipo-14 -create /results/maiko-x86_64 /results/maiko-arm64 -output /results/runtime/maiko
+    llvm-lipo -create /results/maiko-x86_64 /results/maiko-arm64 -output /results/runtime/maiko
     chmod +x /results/runtime/maiko
     cp /work/platforms/macos/LAUNCH.md /results/runtime/README.md
     rm -f /results/game.bc

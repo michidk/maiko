@@ -43,7 +43,7 @@ fn synthetic() -> Vec<u8> {
 
 fn raw(iso: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::new();
-    for sector in iso.chunks_exact(BLOCK) {
+    for sector in iso.as_chunks::<BLOCK>().0 {
         bytes.extend([0xaa; 16]);
         bytes.extend_from_slice(sector);
         bytes.extend([0xbb; 288]);

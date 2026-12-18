@@ -98,6 +98,10 @@ pub(crate) fn route(event: &WindowEvent, scale: f64) -> Routed {
                     ),
                 };
                 Some(egui::Event::MouseWheel {
+                    source: match unit {
+                        egui::MouseWheelUnit::Line => egui::MouseWheelSource::Wheel,
+                        _ => egui::MouseWheelSource::Trackpad,
+                    },
                     unit,
                     delta,
                     phase: egui::TouchPhase::Move,

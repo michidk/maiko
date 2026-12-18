@@ -16,7 +16,7 @@ The generated game is cached in this browser's private storage. Choosing the fol
 
 For development, the command-line build below uses the same translation and runtime. It is not needed to play through the website.
 
-From the repository root, with Rust (and the `wasm32-unknown-unknown` target), Bun, Docker, `wasm-bindgen` 0.2.129 and the published Mac kit (`kits/macos.zip` from the website):
+From the repository root, with Rust (and the `wasm32-unknown-unknown` target), Bun, Docker, `wasm-bindgen` 0.2.130 and the published Mac kit (`kits/macos.zip` from the website):
 
 ```sh
 rustup target add wasm32-unknown-unknown

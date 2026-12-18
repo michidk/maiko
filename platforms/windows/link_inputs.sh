@@ -2,7 +2,7 @@ set -e
 cd /work
 mkdir -p /out/link /out/runtime
 cp libmaiko_host.a /out/link/
-gcc=/usr/lib/gcc/x86_64-w64-mingw32/12-posix; mingw=/usr/x86_64-w64-mingw32/lib
+gcc=$(dirname "$(x86_64-w64-mingw32-gcc -print-libgcc-file-name)"); mingw=/usr/x86_64-w64-mingw32/lib
 cp $mingw/crt2.o $gcc/crtbegin.o $gcc/crtend.o /out/link/
 resolve() {
   for directory in /work $gcc $mingw; do

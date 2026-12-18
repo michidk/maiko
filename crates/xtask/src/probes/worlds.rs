@@ -312,16 +312,20 @@ fn wander(game: &mut Game, number: u32, map: &str, seconds: u64, entry: &mut Val
 
 fn prompt_pixels(rgb: &[u8]) -> usize {
     // Orange activation prompt occupies the bottom-left of the 1024x768 buffer.
-    rgb.chunks_exact(1024 * 3)
+    rgb.as_chunks::<{ 1024 * 3 }>()
+        .0
+        .iter()
         .skip(715)
-        .flat_map(|row| row.chunks_exact(3).take(420))
+        .flat_map(|row| row.as_chunks::<3>().0.iter().take(420))
         .filter(|px| px[0] > 200 && px[1] > 120 && px[1] < 230 && px[2] < 90)
         .count()
 }
 fn mean_luma(rgb: &[u8]) -> f64 {
     let samples: Vec<_> = rgb.iter().step_by(97 * 3).copied().collect();
     let total: f64 = samples
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|p| f64::from(p[0]) * 0.3 + f64::from(p[1]) * 0.59 + f64::from(p[2]) * 0.11)
         .sum();
     (total * 10.0 / (samples.len() / 3) as f64).round() / 10.0

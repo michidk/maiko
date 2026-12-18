@@ -100,8 +100,10 @@ fn postmix(output: &mut [u8]) {
     MIXED.fetch_add((output.len() / 4) as u64, Relaxed);
     NONZERO.fetch_add(
         output
-            .chunks_exact(4)
-            .filter(|frame| *frame != [0, 0, 0, 0])
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|frame| **frame != [0, 0, 0, 0])
             .count() as u64,
         Relaxed,
     );

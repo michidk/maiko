@@ -66,7 +66,7 @@ pub fn universal(intel: &[u8], arm64: &[u8]) -> Result<Vec<u8>> {
         arm64.len() as u32,
         14,
     ];
-    for (slot, word) in result.chunks_exact_mut(4).zip(header) {
+    for (slot, word) in result.as_chunks_mut::<4>().0.iter_mut().zip(header) {
         slot.copy_from_slice(&word.to_be_bytes());
     }
     result[intel_offset..intel_offset + intel.len()].copy_from_slice(intel);

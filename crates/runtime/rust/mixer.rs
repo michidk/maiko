@@ -255,7 +255,7 @@ fn mix_voices(output: &mut [i16]) {
             if swap {
                 (left, right) = (right, left);
             }
-            for frame in output.chunks_exact_mut(2) {
+            for frame in output.as_chunks_mut::<2>().0.iter_mut() {
                 if voice.position + 1 >= pcm.len() {
                     if voice.loops == 0 || pcm.len() < 2 {
                         voice.playing = false;
@@ -361,10 +361,9 @@ fn device(post: fn(&mut [u8])) -> Result<(cpal::Stream, String), String> {
     let host = cpal::default_host();
     let device = host.default_output_device().ok_or("no output device")?;
     let config = device.default_output_config().map_err(|e| e.to_string())?;
-    let (rate, channels) = (config.sample_rate().0, usize::from(config.channels()));
+    let (rate, channels) = (config.sample_rate(), usize::from(config.channels()));
     let name = format!(
-        "{} ({} Hz, {} channels, {:?})",
-        device.name().unwrap_or_else(|_| "unknown".into()),
+        "{device} ({} Hz, {} channels, {:?})",
         rate,
         channels,
         host.id()
@@ -397,7 +396,7 @@ fn device(post: fn(&mut [u8])) -> Result<(cpal::Stream, String), String> {
     };
     let stream = device
         .build_output_stream(
-            &cpal::StreamConfig {
+            cpal::StreamConfig {
                 channels: config.channels(),
                 sample_rate: config.sample_rate(),
                 buffer_size: cpal::BufferSize::Default,

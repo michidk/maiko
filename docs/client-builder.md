@@ -49,7 +49,7 @@ The Linux kit links against glibc 2.36 and the system's ALSA and udev libraries 
 
 ## Build and deploy the site
 
-Use Bun, Rust's `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.129:
+Use Bun, Rust's `wasm32-unknown-unknown` target and `wasm-bindgen-cli` 0.2.130:
 
 ```sh
 bun install --frozen-lockfile

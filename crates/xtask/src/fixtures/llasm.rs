@@ -26,7 +26,7 @@ fn fixture() -> (Vec<u8>, String) {
     ] {
         le[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
     }
-    for (field, value) in le[192..240].chunks_exact_mut(4).zip([
+    for (field, value) in le[192..240].as_chunks_mut::<4>().0.iter_mut().zip([
         4096u32, 0x20000, 0x2005, 1, 1, 0, 4096, 0x30000, 0x2003, 2, 0, 0,
     ]) {
         field.copy_from_slice(&value.to_le_bytes());
@@ -136,7 +136,12 @@ fn fixture() -> (Vec<u8>, String) {
         (1056, "rg_indexed_sw", b"\xdd\x3c\x4d\x00\x00\x03\x00\xc3"),
     ];
     header[0x40 + 248..0x40 + 252].copy_from_slice(&(9 * indexed.len() as u32).to_le_bytes());
-    for (record, &(offset, name, bytes)) in header[0x40 + 252..].chunks_exact_mut(9).zip(indexed) {
+    for (record, &(offset, name, bytes)) in header[0x40 + 252..]
+        .as_chunks_mut::<9>()
+        .0
+        .iter_mut()
+        .zip(indexed)
+    {
         case(offset, name, bytes);
         let [lo, hi] = (offset as u16 + 3).to_le_bytes();
         record[..5].copy_from_slice(&[7, 0x10, lo, hi, 2]);

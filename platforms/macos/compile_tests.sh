@@ -33,12 +33,12 @@ for arch in x86_64 arm64; do
         -x c++ -stdlib=libc++ -std=c++11 -O2 -DPTROFS_64BIT -I SR/llasm-support -c \
         SR/llasm-support/llasm_float.c -o "/results/float-$arch.o"
     clang -target "$arch-apple-macos11" -isysroot /sdk/MacOSX11.3.sdk \
-        --ld-path=/usr/lib/llvm-14/bin/ld64.lld \
+        --ld-path=/usr/bin/ld64.lld \
         -Wl,-platform_version,macos,11.0,11.3 -O2 -DPTROFS_64BIT \
         -I SR/llasm-support tests/llasm_execution.c "/results/float-$arch.o" \
         "/results/fixture-$arch.o" "/results/libmaiko-llasm-$arch.a" -o "/results/llasm-execution-$arch"
     clang -target "$arch-apple-macos11" -isysroot /sdk/MacOSX11.3.sdk \
-        --ld-path=/usr/lib/llvm-14/bin/ld64.lld \
+        --ld-path=/usr/bin/ld64.lld \
         -Wl,-platform_version,macos,11.0,11.3 -Wall -Wextra -Werror -O2 \
         -I runtime -I platforms/linux -I platforms/macos tests/macos_memory.c "/results/libmaiko-runtime-$arch.a" \
         -Wl,-dead_strip -framework CoreAudio -framework AudioToolbox -framework AppKit -framework ApplicationServices -framework Carbon -framework CoreVideo -framework IOKit \

@@ -113,7 +113,12 @@ fn sector_to_ms(sector: u64) -> u32 {
 
 /// Add `source` into `output` (both 16-bit little-endian stereo) scaled by `volume` out of 127.
 fn mix_into(output: &mut [u8], source: &[u8], volume: u32) {
-    for (out, src) in output.chunks_exact_mut(2).zip(source.chunks_exact(2)) {
+    for (out, src) in output
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(source.as_chunks::<2>().0.iter())
+    {
         let sample = i32::from(i16::from_le_bytes([src[0], src[1]])) * volume as i32 / 127;
         let sum = i32::from(i16::from_le_bytes([out[0], out[1]])) + sample;
         out.copy_from_slice(&(sum.clamp(-32768, 32767) as i16).to_le_bytes());

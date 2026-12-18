@@ -1,10 +1,86 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>michidk/workflows//templates/presets/renovate"],
+  "prConcurrentLimit": 4,
+  "prHourlyLimit": 2,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "ignoreTests": false,
   "packageRules": [
     {
-      "matchPackageNames": ["wasm-bindgen", "js-sys", "web-sys"],
-      "groupName": "WebAssembly bindings"
+      "description": "Keep Rust packages together across runtime and test dependency types",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rust utilities",
+      "groupSlug": "rust-utilities",
+      "automerge": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true
+    },
+    {
+      "matchPackageNames": ["wasm-bindgen", "wasm-bindgen-cli-support", "wasm-bindgen-cli", "wasm-bindgen-futures", "js-sys", "web-sys"],
+      "groupName": "WebAssembly bindings and tools",
+      "groupSlug": "webassembly-bindings",
+      "separateMinorPatch": false
+    },
+    {
+      "matchPackageNames": ["cap-std", "cap-fs-ext", "cap-primitives"],
+      "groupName": "Capability filesystem",
+      "groupSlug": "capability-filesystem",
+      "separateMajorMinor": false
+    },
+    {
+      "matchPackageNames": ["object"],
+      "groupName": "Object parsing",
+      "groupSlug": "object-parsing"
+    },
+    {
+      "matchPackageNames": ["tempfile"],
+      "groupName": "Temporary files",
+      "groupSlug": "temporary-files"
+    },
+    {
+      "matchPackageNames": ["egui", "egui-wgpu", "egui-winit", "wgpu", "rustyglide"],
+      "groupName": "Graphics",
+      "groupSlug": "graphics",
+      "separateMajorMinor": false
+    },
+    {
+      "matchPackageNames": ["cpal", "rodio"],
+      "groupName": "Audio",
+      "groupSlug": "audio",
+      "separateMajorMinor": false
+    },
+    {
+      "matchPackageNames": ["windows-sys"],
+      "groupName": "Windows bindings",
+      "groupSlug": "windows-bindings"
+    },
+    {
+      "description": "Compiler versions in Actions and rust-toolchain.toml move together",
+      "matchPackageNames": ["rust"],
+      "groupName": "Rust toolchain",
+      "groupSlug": "rust-toolchain",
+      "automerge": false,
+      "separateMinorPatch": false,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "matchUpdateTypes": ["pin", "pinDigest", "digest", "lockFileMaintenance"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
     }
   ]
 }

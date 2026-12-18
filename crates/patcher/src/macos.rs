@@ -193,8 +193,15 @@ pub fn system_stubs(executable: &[u8], arch: &str) -> Result<Files> {
     }
     let mut symbols: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for import in file.imports().map_err(|e| e.to_string())? {
+        let import = import.map_err(|e| e.to_string())?;
         let library = std::str::from_utf8(import.library()).map_err(|_| "Invalid dylib name")?;
-        let symbol = std::str::from_utf8(import.name()).map_err(|_| "Invalid import name")?;
+        let symbol = std::str::from_utf8(
+            import
+                .name()
+                .into_name()
+                .ok_or("Expected a named Mach-O import")?,
+        )
+        .map_err(|_| "Invalid import name")?;
         if library.starts_with("/usr/lib/") || library.starts_with("/System/") {
             if !LIBRARIES.iter().any(|(_, path)| *path == library) {
                 return Err(format!("Undocumented system library: {library}"));

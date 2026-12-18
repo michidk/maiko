@@ -148,8 +148,10 @@ impl PcmStream {
             ];
             self.mixed_frames += (count / 4) as u64;
             for (src, dst) in buffer.data[start..start + count]
-                .chunks_exact(4)
-                .zip(output[out..out + count].chunks_exact_mut(4))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(output[out..out + count].as_chunks_mut::<4>().0.iter_mut())
             {
                 let samples = [
                     i16::from_le_bytes([src[0], src[1]]),
@@ -206,7 +208,7 @@ mod tests {
     fn mix(s: &mut PcmStream, output: &mut [i16]) {
         let mut bytes: Vec<u8> = output.iter().flat_map(|v| v.to_le_bytes()).collect();
         s.mix(&mut bytes);
-        for (value, pair) in output.iter_mut().zip(bytes.chunks_exact(2)) {
+        for (value, pair) in output.iter_mut().zip(bytes.as_chunks::<2>().0.iter()) {
             *value = i16::from_le_bytes([pair[0], pair[1]]);
         }
     }
@@ -275,7 +277,9 @@ mod tests {
         assert_eq!(s.buffer[0].data.len(), 4800 * 4);
         let converted: Vec<i16> = s.buffer[0]
             .data
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
             .collect();
         assert!(converted[2000] > 11000 && converted[2001] < -5000);

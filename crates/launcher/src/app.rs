@@ -86,7 +86,7 @@ struct App {
     textures: Option<Textures>,
     /// The original's WAV sounds and the device they play on; without one the launcher is silent.
     sounds: HashMap<String, Arc<[u8]>>,
-    audio: Option<rodio::OutputStream>,
+    audio: Option<rodio::MixerDeviceSink>,
     /// The game's gold menu font for dialog titles, and the titles drawn with it.
     title_font: Option<Font>,
     titles: HashMap<&'static str, TextureHandle>,
@@ -130,7 +130,7 @@ impl App {
             art: None,
             textures: None,
             sounds: HashMap::new(),
-            audio: rodio::OutputStreamBuilder::open_default_stream()
+            audio: rodio::DeviceSinkBuilder::open_default_sink()
                 .map(|mut stream| {
                     stream.log_on_drop(false);
                     stream
@@ -205,7 +205,7 @@ impl App {
         let at = self
             .focus
             .and_then(|focus| visible.iter().position(|&i| i == focus))
-            .map_or(if step > 0 { visible.len() - 1 } else { 0 }, |at| at);
+            .unwrap_or(if step > 0 { visible.len() - 1 } else { 0 });
         let next = (at as isize + step).rem_euclid(visible.len() as isize) as usize;
         self.set_focus(Some(visible[next]));
     }
@@ -301,9 +301,9 @@ impl App {
                             continue;
                         }
                         let (x, y) = BUTTON_POSITIONS[i];
-                        let size = states[0].size_vec2();
+                        let size = states[0].resolution_vec2();
                         let rect = Rect::from_min_size(full.min + Vec2::new(x as f32, y as f32), size);
-                        let response = ui.interact(rect, ui.id().with(i), if modal { Sense::hover() } else { Sense::click() });
+                        let response = ui.interact(rect, ui.scope_id().with(i), if modal { Sense::hover() } else { Sense::click() });
                         if !modal && response.hovered() {
                             hovered = Some(i);
                         }
@@ -350,7 +350,7 @@ impl App {
                 let text = format!("Maiko {} · github.com/michidk/maiko", env!("CARGO_PKG_VERSION"));
                 let galley = ui.painter().layout_no_wrap(text, egui::FontId::proportional(12.0), PARCHMENT);
                 let rect = Rect::from_min_size(full.min + Vec2::new(10.0, HEIGHT as f32 - 28.0), galley.size() + Vec2::new(14.0, 8.0));
-                let link = ui.interact(rect, ui.id().with("project"), if modal { Sense::hover() } else { Sense::click() });
+                let link = ui.interact(rect, ui.scope_id().with("project"), if modal { Sense::hover() } else { Sense::click() });
                 let hover = !modal && link.hovered();
                 ui.painter().rect(rect, 4.0, Color32::from_black_alpha(if hover { 200 } else { 150 }), egui::Stroke::new(1.0, if hover { GOLD } else { GOLD_DIM }), egui::StrokeKind::Inside);
                 ui.painter().galley(rect.min + Vec2::new(7.0, 4.0), galley, PARCHMENT);

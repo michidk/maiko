@@ -1,6 +1,6 @@
 use super::*;
-pub const IMAGE: &str = "redguard-recomp-tools:bookworm";
-pub const LINUX_IMAGE: &str = "redguard-recomp-linux:bookworm";
+pub const IMAGE: &str = "redguard-recomp-tools:trixie";
+pub const LINUX_IMAGE: &str = "redguard-recomp-linux:trixie";
 
 pub fn mount_root() -> Result<PathBuf> {
     Ok(env::var_os("MAIKO_MOUNT_ROOT")
@@ -12,14 +12,14 @@ pub fn is_mountable(path: &Path) -> Result<bool> {
     Ok(path.canonicalize()?.starts_with(mount_root()?))
 }
 
-/// Host tools may depend on a newer libc than the Bookworm image.
+/// Host tools may depend on a newer libc than the development images.
 pub fn container_xtask() -> Result<PathBuf> {
     if cfg!(all(target_os = "linux", target_arch = "x86_64"))
         && (cfg!(target_env = "musl")
             || fs::read_to_string("/etc/os-release")
                 .unwrap_or_default()
                 .lines()
-                .any(|s| s == "VERSION_CODENAME=bookworm"))
+                .any(|s| s == "VERSION_CODENAME=trixie"))
     {
         return Ok(env::current_exe()?);
     }
