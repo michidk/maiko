@@ -59,6 +59,6 @@ cargo xtask build-windows artifacts/native-ID --install /path/to/Redguard --link
 
 ## Local development containers
 
-`platforms/windows/Dockerfile` defines the optional compiler, assembler and Wine environment used by the local build and test tools. `platforms/linux/Dockerfile` extends it with ALSA and udev development libraries, Mesa's Vulkan and EGL drivers and debugging tools. These images are development dependencies; the browser builder, release pipeline and generated game packages run without Docker.
+`platforms/windows/Dockerfile` defines the optional compiler, assembler and Wine environment used by the local build and test tools. `platforms/linux/Dockerfile` defines an independent Debian 12 environment with ALSA and udev development libraries, Mesa's Vulkan and EGL drivers and debugging tools. Linux stays on glibc 2.36 to preserve the generated packages' compatibility baseline while the Windows and macOS tools use Debian 13. These images are development dependencies; the browser builder, release pipeline and generated game packages run without Docker.
 
 The tools build these images automatically when needed, using only the corresponding `platforms/<os>/` directory as the build context. Game files, caches and the rest of the checkout are excluded from that context without a `.dockerignore` file.

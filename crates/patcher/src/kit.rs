@@ -98,7 +98,10 @@ pub(crate) fn unzip(bytes: &[u8]) -> Result<Files> {
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_owned();
+        let name = entry
+            .name()
+            .map_err(|error| error.to_string())?
+            .into_owned();
         if !safe_path(&name) || files.contains_key(&name) {
             return Err(format!("Unsafe or duplicate kit path: {name}"));
         }
@@ -404,7 +407,10 @@ mod tests {
         assert!(kit.package(b"").is_err());
         let package = kit.package(&executable).unwrap();
         let mut archive = zip::ZipArchive::new(Cursor::new(package)).unwrap();
-        let names: Vec<_> = archive.file_names().map(str::to_owned).collect();
+        let names: Vec<_> = archive
+            .file_names()
+            .map(|name| name.unwrap().into_owned())
+            .collect();
         assert!(names.iter().all(|name| !name.starts_with("tools/")
             && !name.starts_with("support/")
             && !name.ends_with(".command")

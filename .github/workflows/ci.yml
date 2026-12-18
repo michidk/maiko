@@ -73,19 +73,22 @@ jobs:
         if: steps.changes.outputs.build == 'true'
         run: |
           docker build -t redguard-recomp-tools:trixie platforms/windows
-          docker build -t redguard-recomp-linux:trixie platforms/linux
+          docker build -t redguard-recomp-linux:bookworm platforms/linux
           docker build -t redguard-recomp-macos:trixie platforms/macos
           docker run --rm --network none redguard-recomp-tools:trixie sh -ec 'x86_64-w64-mingw32-gcc --version; /usr/lib/wine/wine64 --version'
+          docker run --rm --network none redguard-recomp-linux:bookworm sh -ec 'gcc --version; nasm -v; test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.36"'
           docker run --rm --network none redguard-recomp-macos:trixie sh -ec 'clang --version; gdc --version; ld64.lld --version; command -v llvm-lipo; qemu-aarch64 --version'
       - name: Build and verify Linux and Windows kit link inputs
         if: steps.changes.outputs.build == 'true'
         env:
           MAIKO_MOUNT_ROOT: ${{ github.workspace }}
         run: |
+          trap 'tail -n 80 .cache/rust-runtime/*.log 2>/dev/null || true' ERR
           cargo xtask link-inputs --target linux --output .cache/ci-linux-inputs
           cargo xtask link-inputs --target windows --output .cache/ci-windows-inputs
           test -s .cache/ci-linux-inputs/runtime/maiko
           test -s .cache/ci-windows-inputs/runtime/launcher.exe
-          docker run --rm --network none -v "$PWD/.cache/ci-linux-inputs/runtime:/check:ro" redguard-recomp-linux:trixie sh -ec 'ldd /check/maiko > /tmp/linked; cat /tmp/linked; ! grep -q "not found" /tmp/linked'
+          docker run --rm --network none -v "$PWD/.cache/ci-linux-inputs/runtime:/check:ro" redguard-recomp-linux:bookworm sh -ec 'ldd /check/maiko > /tmp/linked; cat /tmp/linked; ! grep -q "not found" /tmp/linked'
           required=$(objdump -T .cache/ci-linux-inputs/runtime/maiko | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -Vu | tail -1)
+          echo "Linux launcher requires $required (maximum supported: GLIBC_2.36)"
           test "$(printf "%s\n" GLIBC_2.36 "$required" | sort -V | tail -1)" = GLIBC_2.36
