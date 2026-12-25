@@ -66,8 +66,8 @@ pub(super) fn export(mac_kit: &Path, revision: &str, output: &Path) -> Result<()
             256 * 1024 * 1024,
         )?,
     );
-    // Bindgen needs its descriptors and allocation helpers, while exporting Rust's
-    // internal WasmDescribe implementations keeps compile-time-only imports alive.
+    // Keep bindgen's public accessors/destructors alongside their descriptors and
+    // allocation helpers. Internal WasmDescribe implementations remain excluded.
     let sdk = super::wasi_sdk()?;
     let symbols = String::from_utf8(run(Command::new(sdk.join("bin/llvm-nm"))
         .args(["--defined-only", "--extern-only"])
@@ -75,7 +75,7 @@ pub(super) fn export(mac_kit: &Path, revision: &str, output: &Path) -> Result<()
     let exports: std::collections::BTreeSet<_> = symbols
         .lines()
         .filter_map(|line| line.split_whitespace().last())
-        .filter(|name| name.starts_with("__wbindgen_") || name.starts_with("__externref_"))
+        .filter(|name| maiko_patcher::web::binding_export(name))
         .collect();
     files.insert(
         "support/link/exports.txt".into(),

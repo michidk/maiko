@@ -36,6 +36,18 @@ pub fn linker_inputs() -> Vec<String> {
     .collect()
 }
 
+/// Bindgen descriptors require their public accessors and destructors to survive
+/// the static-library link too. In particular, keeping a field's descriptor while
+/// discarding its `__wbg_get_*` export makes binding generation panic.
+pub fn binding_export(name: &str) -> bool {
+    ["__wbindgen_", "__externref_", "__wbg_"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
 pub fn compilation(exports: &[u8]) -> Result<Vec<(&'static str, Vec<String>, String)>> {
     let exports = std::str::from_utf8(exports).map_err(|_| "Invalid browser exports")?;
     if exports.is_empty() || exports.len() > 1024 * 1024 {
@@ -43,11 +55,7 @@ pub fn compilation(exports: &[u8]) -> Result<Vec<(&'static str, Vec<String>, Str
     }
     let mut symbols = Vec::new();
     for name in exports.lines() {
-        if !(name.starts_with("__wbindgen_") || name.starts_with("__externref_"))
-            || !name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-        {
+        if !binding_export(name) {
             return Err("Invalid browser export symbol".into());
         }
         symbols.push(format!("--export={name}"));
@@ -107,6 +115,37 @@ pub fn compilation(exports: &[u8]) -> Result<Vec<(&'static str, Vec<String>, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_link_preserves_public_struct_bindings() {
+        let commands = compilation(
+            concat!(
+                "__wbindgen_describe___wbg_get_streamconfig_channels_1234\n",
+                "__wbg_get_streamconfig_channels_1234\n",
+                "__wbg_set_streamconfig_channels_1234\n",
+                "__wbg_streamconfig_free_1234\n",
+                "__externref_table_alloc\n",
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let exports: Vec<_> = commands[1]
+            .1
+            .iter()
+            .filter_map(|argument| argument.strip_prefix("--export="))
+            .collect();
+        assert_eq!(
+            exports,
+            [
+                "maiko_main",
+                "__wbindgen_describe___wbg_get_streamconfig_channels_1234",
+                "__wbg_get_streamconfig_channels_1234",
+                "__wbg_set_streamconfig_channels_1234",
+                "__wbg_streamconfig_free_1234",
+                "__externref_table_alloc",
+            ]
+        );
+    }
 
     #[test]
     fn llvm_rejects_native_pointer_layouts_and_preserves_the_program() {
