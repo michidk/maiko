@@ -13,20 +13,24 @@ pub(super) struct Title {
 
 /// A centred dialog with a gold title and rule; the main screen is dimmed behind it.
 pub(super) fn dialog(context: &egui::Context, title: &Title, contents: impl FnOnce(&mut egui::Ui)) {
+    let frame = egui::Frame::window(&context.global_style())
+        .fill(INK)
+        .stroke(egui::Stroke::new(1.0, GOLD_DIM))
+        .corner_radius(8.0)
+        .inner_margin(egui::Margin::symmetric(20, 16));
+    let max_height = context.content_rect().height() - 24.0;
     egui::Window::new(title.text)
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
-        .fixed_size([DIALOG_WIDTH, 0.0])
+        .min_width(DIALOG_WIDTH)
+        .max_width(DIALOG_WIDTH)
+        .default_height(0.0)
+        .max_height(max_height)
         .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
-        .frame(
-            egui::Frame::window(&context.global_style())
-                .fill(INK)
-                .stroke(egui::Stroke::new(1.0, GOLD_DIM))
-                .corner_radius(8.0)
-                .inner_margin(egui::Margin::symmetric(20, 16)),
-        )
+        .frame(frame)
         .show(context, |ui| {
+            ui.set_max_height(max_height - frame.total_margin().sum().y);
             match &title.texture {
                 Some(texture) => {
                     ui.add(egui::Image::new(texture).fit_to_original_size(1.0));
@@ -77,7 +81,10 @@ pub(super) fn row(
 /// The buttons along the bottom edge, from the right.
 pub(super) fn footer(ui: &mut egui::Ui, buttons: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(12.0);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), buttons);
+    ui.with_layout(
+        egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true),
+        buttons,
+    );
 }
 
 pub(super) fn primary(ui: &mut egui::Ui, text: &str) -> egui::Response {
@@ -187,4 +194,56 @@ pub(super) fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, choices: &
                 ui.selectable_value(value, (*choice).to_owned(), *label);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn support_footer_buttons_fit_inside_the_dialog() {
+        let context = egui::Context::default();
+        super::super::theme::theme(&context);
+        let title = Title {
+            text: "Technical Support",
+            texture: None,
+        };
+        for _ in 0..3 {
+            let mut buttons = Vec::new();
+            let mut bounds = egui::Rect::NOTHING;
+            let mut output = context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        Pos2::ZERO,
+                        egui::vec2(640.0, 480.0),
+                    )),
+                    ..Default::default()
+                },
+                |_| {
+                    dialog(&context, &title, |ui| {
+                        bounds = ui.max_rect();
+                        footer(ui, |ui| {
+                            buttons.push(secondary(ui, "Close").rect);
+                            buttons.push(secondary(ui, "Maiko on GitHub").rect);
+                            buttons.push(primary(ui, "Create report").rect);
+                            buttons.push(
+                                ui.add_enabled_ui(false, |ui| secondary(ui, "Open log folder"))
+                                    .inner
+                                    .rect,
+                            );
+                        });
+                    });
+                },
+            );
+            output.textures_delta.clear();
+            if context.cumulative_frame_nr() >= 3 {
+                for button in buttons {
+                    assert!(
+                        button.left() >= bounds.left() && button.right() <= bounds.right(),
+                        "support button {button:?} extends outside {bounds:?}"
+                    );
+                }
+            }
+        }
+    }
 }

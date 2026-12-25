@@ -61,97 +61,103 @@ pub(super) fn options_dialog(
 ) -> Outcome {
     let mut outcome = Outcome::default();
     dialog(context, title, |ui| {
-        section(ui, "Display");
-        row(
-            ui,
-            "Fullscreen",
-            "Borderless, at your desktop's resolution",
-            |ui| {
-                toggle(ui, &mut draft.fullscreen);
-            },
-        );
-        row(ui, "Window size", "Used when not in fullscreen", |ui| {
-            ui.add_enabled_ui(!draft.fullscreen, |ui| {
-                choice(ui, "window size", &mut draft.window_size, &WINDOW_SIZES)
-            });
-        });
-        row(
-            ui,
-            "Textures",
-            "Original is the game's own soft, filtered look",
-            |ui| {
-                choice(
+        let footer_height = 30.0 + 12.0 + ui.spacing().item_spacing.y;
+        egui::ScrollArea::vertical()
+            .max_height((ui.available_height() - footer_height).max(0.0))
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                section(ui, "Display");
+                row(
                     ui,
-                    "texture filter",
-                    &mut draft.texture_filter,
-                    &TEXTURE_FILTERS,
+                    "Fullscreen",
+                    "Borderless, at your desktop's resolution",
+                    |ui| {
+                        toggle(ui, &mut draft.fullscreen);
+                    },
                 );
-            },
-        );
-        row(
-            ui,
-            "Renderer",
-            "Try another if the game shows nothing or runs badly",
-            |ui| {
-                choice(ui, "renderer", &mut draft.renderer, RENDERERS);
-            },
-        );
-        if cfg!(windows) {
-            row(
-                ui,
-                "Console window",
-                "Shows the game's log while it runs",
-                |ui| {
-                    toggle(ui, &mut draft.console);
-                },
-            );
-        }
-        section(ui, "Movies");
-        row(
-            ui,
-            "Skip the intro",
-            "New Game goes straight to the ship",
-            |ui| {
-                toggle(ui, &mut draft.skip_intro);
-            },
-        );
-        row(
-            ui,
-            "Skip the outro",
-            "Quit closes the book without its animation",
-            |ui| {
-                toggle(ui, &mut draft.skip_outro);
-            },
-        );
-        section(ui, "Game files");
-        let game = game.map_or("Not chosen".into(), |game| game.display().to_string());
-        row(ui, "Redguard folder", &game, |ui| {
-            if secondary(ui, "Change…").clicked()
-                && let Some(folder) = picker::choose_folder()
-            {
-                outcome.choose = Some(folder);
-            }
-        });
-        let music = draft
-            .cd_image
-            .as_deref()
-            .map_or("From the game folder's disc image".into(), |image| {
-                image.display().to_string()
+                row(ui, "Window size", "Used when not in fullscreen", |ui| {
+                    ui.add_enabled_ui(!draft.fullscreen, |ui| {
+                        choice(ui, "window size", &mut draft.window_size, &WINDOW_SIZES)
+                    });
+                });
+                row(
+                    ui,
+                    "Textures",
+                    "Original is the game's own soft, filtered look",
+                    |ui| {
+                        choice(
+                            ui,
+                            "texture filter",
+                            &mut draft.texture_filter,
+                            &TEXTURE_FILTERS,
+                        );
+                    },
+                );
+                row(
+                    ui,
+                    "Renderer",
+                    "Try another if the game shows nothing or runs badly",
+                    |ui| {
+                        choice(ui, "renderer", &mut draft.renderer, RENDERERS);
+                    },
+                );
+                if cfg!(windows) {
+                    row(
+                        ui,
+                        "Console window",
+                        "Shows the game's log while it runs",
+                        |ui| {
+                            toggle(ui, &mut draft.console);
+                        },
+                    );
+                }
+                section(ui, "Movies");
+                row(
+                    ui,
+                    "Skip the intro",
+                    "New Game goes straight to the ship",
+                    |ui| {
+                        toggle(ui, &mut draft.skip_intro);
+                    },
+                );
+                row(
+                    ui,
+                    "Skip the outro",
+                    "Quit closes the book without its animation",
+                    |ui| {
+                        toggle(ui, &mut draft.skip_outro);
+                    },
+                );
+                section(ui, "Game files");
+                let game = game.map_or("Not chosen".into(), |game| game.display().to_string());
+                row(ui, "Redguard folder", &game, |ui| {
+                    if secondary(ui, "Change…").clicked()
+                        && let Some(folder) = picker::choose_folder()
+                    {
+                        outcome.choose = Some(folder);
+                    }
+                });
+                let music = draft
+                    .cd_image
+                    .as_deref()
+                    .map_or("From the game folder's disc image".into(), |image| {
+                        image.display().to_string()
+                    });
+                row(ui, "CD music", &music, |ui| {
+                    if draft.cd_image.is_some() && secondary(ui, "Reset").clicked() {
+                        draft.cd_image = None;
+                    }
+                    if secondary(ui, "Choose…").clicked()
+                        && let Some(folder) = picker::choose_folder()
+                    {
+                        draft.cd_image = Some(folder);
+                    }
+                });
+                ui.add_space(6.0);
+                ui.label(muted(
+                    "Subtitles, sound and controls are in the game's own Options menu.",
+                ));
             });
-        row(ui, "CD music", &music, |ui| {
-            if draft.cd_image.is_some() && secondary(ui, "Reset").clicked() {
-                draft.cd_image = None;
-            }
-            if secondary(ui, "Choose…").clicked()
-                && let Some(folder) = picker::choose_folder()
-            {
-                draft.cd_image = Some(folder);
-            }
-        });
-        ui.add_space(6.0);
-        ui.label(muted(
-            "Subtitles, sound and controls are in the game's own Options menu.",
-        ));
         footer(ui, |ui| {
             if primary(ui, "Save").clicked() {
                 outcome.save = true;
@@ -259,4 +265,64 @@ pub(super) fn error_dialog(context: &egui::Context, title: &Title, text: &str) -
         });
     });
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_fit_the_original_launcher_with_a_visible_footer() {
+        let context = egui::Context::default();
+        super::super::theme::theme(&context);
+        let title = Title {
+            text: "Game Options",
+            texture: None,
+        };
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 480.0));
+        let mut settings = Settings {
+            cd_image: Some(PathBuf::from("/a/very/long/disc/image/path/".repeat(10))),
+            ..Settings::default()
+        };
+        let game = PathBuf::from("/a/very/long/Redguard/installation/path/".repeat(10));
+        for _ in 0..3 {
+            let mut output = context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |_| {
+                    options_dialog(&context, &title, &mut settings, Some(&game));
+                },
+            );
+            output.textures_delta.clear();
+            if context.cumulative_frame_nr() < 3 {
+                continue;
+            }
+            let rect = context
+                .memory(|memory| memory.area_rect(egui::Id::unique(Some(title.text))))
+                .expect("options dialog");
+            assert!(
+                screen.contains_rect(rect),
+                "options extend outside {screen:?}: {rect:?}"
+            );
+            for label in ["Save", "Cancel", "Restore defaults"] {
+                let shape = output
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        egui::epaint::Shape::Text(text) if text.galley.text() == label => {
+                            Some((shape.clip_rect, text.visual_bounding_rect()))
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing footer label: {label}"));
+                assert!(
+                    screen.contains_rect(shape.1),
+                    "{label} is outside the window"
+                );
+                assert!(shape.0.contains_rect(shape.1), "{label} is clipped");
+            }
+        }
+    }
 }

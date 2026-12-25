@@ -23,7 +23,9 @@ impl Shell {
         let mut attributes = Window::default_attributes()
             .with_title("Maiko")
             .with_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(WIDTH / 2, HEIGHT / 2));
+            .with_min_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))
+            .with_max_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))
+            .with_resizable(false);
         if let Some(monitor) = event_loop.primary_monitor() {
             let (screen, scale) = (monitor.size(), monitor.scale_factor());
             let x = (f64::from(screen.width) - f64::from(WIDTH) * scale) / 2.0;
