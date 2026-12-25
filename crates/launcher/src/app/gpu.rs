@@ -63,11 +63,23 @@ impl Gpu {
         textures: &egui::TexturesDelta,
         pixels_per_point: f32,
     ) {
+        // egui sends each texture delta only once. Even when the surface cannot
+        // provide a frame (including during startup), retain its texture state:
+        // later frames may contain only partial updates to these allocations.
+        for (id, deltas) in &textures.set {
+            for delta in deltas {
+                self.renderer
+                    .update_texture(&self.device, &self.queue, *id, delta);
+            }
+        }
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             _ => {
                 self.surface.configure(&self.device, &self.config);
+                for id in &textures.free {
+                    self.renderer.free_texture(id);
+                }
                 return;
             }
         };
@@ -79,12 +91,6 @@ impl Gpu {
             size_in_pixels: [self.config.width, self.config.height],
             pixels_per_point,
         };
-        for (id, deltas) in &textures.set {
-            for delta in deltas {
-                self.renderer
-                    .update_texture(&self.device, &self.queue, *id, delta);
-            }
-        }
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let mut commands = self.renderer.update_buffers(
             &self.device,
