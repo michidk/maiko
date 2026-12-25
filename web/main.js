@@ -253,7 +253,7 @@ build.addEventListener('click', async () => {
         download.href = downloadUrl;
         download.download = `maiko-${target}.zip`;
         stop();
-        progressLine('Your package is ready. The download starts now; use the link if it does not.');
+        progressLine('Your package is ready. The download starts now; if it does not, click “Download your ZIP” below.');
         logPanel.open = false;
         download.focus();
         download.click();

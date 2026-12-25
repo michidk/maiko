@@ -13,8 +13,16 @@ You must supply your own copy of Redguard.
    and run this in Terminal, adjusting the extracted folder path:
 
    ```sh
-   xattr -dr com.apple.quarantine "$HOME/Downloads/Maiko Mac Runtime"
+   xattr -dr com.apple.quarantine "$HOME/Downloads/maiko-macos"
    ```
+
+   The browser builder downloads `maiko-macos.zip`; this example assumes you
+   extracted it into `Downloads/maiko-macos`. If the folder has a different
+   name or location, type `xattr -dr com.apple.quarantine ` (with a trailing
+   space), drag the extracted folder from Finder into Terminal, then press
+   Return. If Terminal is already inside the extracted folder, run
+   `xattr -dr com.apple.quarantine .` instead. A “No such file” error means
+   the folder path does not exist; use the actual extracted folder.
 
    This removes quarantine from that package and its libraries. The build is
    not notarized. Use this command only for a package you trust.
