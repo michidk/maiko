@@ -39,6 +39,9 @@ enum Task {
     Kits {
         #[arg(long)]
         output: PathBuf,
+        /// Build one platform group; macOS also produces the browser kit.
+        #[arg(long, value_parser = ["linux", "windows", "macos"])]
+        target: Option<String>,
         /// Also check the browser and CLI builds with the owned RGFX.EXE.
         #[arg(long)]
         exe: Option<PathBuf>,
@@ -73,9 +76,10 @@ pub fn run(args: &[String]) -> Result<()> {
     match Cli::parse_from(std::iter::once("xtask").chain(args.iter().map(String::as_str))).command {
         Task::Kits {
             output,
+            target,
             exe,
             wasmtime,
-        } => kits::build(&output, exe.as_deref(), &wasmtime)?,
+        } => kits::build(&output, target.as_deref(), exe.as_deref(), &wasmtime)?,
         Task::Runtime {
             target,
             component,

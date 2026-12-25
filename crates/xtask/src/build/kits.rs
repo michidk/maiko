@@ -166,7 +166,24 @@ fn native_runtime(scratch: &Path, platform: &str, built: &Path, dest: &Path) -> 
     Ok(())
 }
 
-pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Result<()> {
+fn selected_platforms(target: Option<&str>) -> Vec<&'static Platform> {
+    PLATFORMS
+        .iter()
+        .filter(|platform| {
+            target.is_none_or(|target| {
+                platform.name == target || (target == "macos" && platform.name == "web")
+            })
+        })
+        .collect()
+}
+
+pub(super) fn build(
+    output: &Path,
+    target: Option<&str>,
+    exe: Option<&Path>,
+    wasmtime: &Path,
+) -> Result<()> {
+    let platforms = selected_platforms(target);
     ensure!(!output.exists(), "--output must not exist");
     if exe.is_some() {
         checked(Command::new(wasmtime).arg("--version"))?;
@@ -178,9 +195,14 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
         .tempdir_in(".cache")?;
     let scratch = temp.path();
     sources()?;
-    checked(
-        Command::new("rustup").args(["target", "add", ARM_LINUX, ARM_MAC, INTEL_MAC, WEB, WINDOWS]),
-    )?;
+    let mut targets = vec![WEB];
+    if platforms.iter().any(|platform| platform.name == "windows") {
+        targets.push(WINDOWS);
+    }
+    if platforms.iter().any(|platform| platform.name == "macos") {
+        targets.extend([ARM_LINUX, ARM_MAC, INTEL_MAC]);
+    }
+    checked(Command::new("rustup").args(["target", "add"]).args(targets))?;
     checked(Command::new("cargo").args([
         "build",
         "--locked",
@@ -198,12 +220,18 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
         (".cache/client-toolchain/sr.wasm", "tools"),
         (".cache/client-macos-toolchain/ld64.wasm", "tools-macos"),
     ] {
+        if action == "tools" && !platforms.iter().any(|platform| platform.desktop.is_some()) {
+            continue;
+        }
         if !Path::new(path).exists() {
             checked(Command::new(&tool).arg(action))?;
         }
     }
     fs::create_dir_all(output)?;
-    for platform in PLATFORMS.iter().filter(|p| p.desktop.is_some()) {
+    for platform in platforms
+        .iter()
+        .filter(|platform| platform.desktop.is_some())
+    {
         let platform = platform.name;
         let inputs = scratch.join(format!("inputs-{platform}"));
         link_inputs(platform, &inputs)?;
@@ -218,38 +246,40 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
                 .arg(output.join(asset(platform))),
         )?;
     }
-    let backend = macos::build(&macos::Options {
-        kit: true,
-        ..Default::default()
-    })?;
-    let runtime = backend.join("runtime");
-    refresh_notices(
-        &mut seed(scratch, "macos")?,
-        super::platform("macos")?.triple,
-        &runtime,
-    )?;
-    let mac = output.join(asset("macos"));
-    checked(
-        Command::new(&tool)
-            .arg("export-macos")
-            .arg(&backend)
-            .arg(runtime)
-            .arg(&revision)
-            .arg(&mac),
-    )?;
-    fs::remove_dir_all(backend)?;
-    checked(
-        Command::new(&tool)
-            .arg("export-web")
-            .arg(mac)
-            .arg(revision)
-            .arg(output.join(asset("web"))),
-    )?;
+    if platforms.iter().any(|platform| platform.name == "macos") {
+        let backend = macos::build(&macos::Options {
+            kit: true,
+            ..Default::default()
+        })?;
+        let runtime = backend.join("runtime");
+        refresh_notices(
+            &mut seed(scratch, "macos")?,
+            super::platform("macos")?.triple,
+            &runtime,
+        )?;
+        let mac = output.join(asset("macos"));
+        checked(
+            Command::new(&tool)
+                .arg("export-macos")
+                .arg(&backend)
+                .arg(runtime)
+                .arg(&revision)
+                .arg(&mac),
+        )?;
+        fs::remove_dir_all(backend)?;
+        checked(
+            Command::new(&tool)
+                .arg("export-web")
+                .arg(mac)
+                .arg(revision)
+                .arg(output.join(asset("web"))),
+        )?;
+    }
     if let Some(exe) = exe {
-        verify(&tool, output, exe, wasmtime, scratch)?;
+        verify(&tool, output, exe, wasmtime, scratch, &platforms)?;
     }
     let mut sums = String::new();
-    for platform in &PLATFORMS {
+    for platform in &platforms {
         let name = asset(platform.name);
         sums.push_str(&format!("{}  {name}\n", digest(&output.join(&name))?));
     }
@@ -258,7 +288,14 @@ pub(super) fn build(output: &Path, exe: Option<&Path>, wasmtime: &Path) -> Resul
     Ok(())
 }
 
-fn verify(tool: &Path, output: &Path, exe: &Path, wasmtime: &Path, scratch: &Path) -> Result<()> {
+fn verify(
+    tool: &Path,
+    output: &Path,
+    exe: &Path,
+    wasmtime: &Path,
+    scratch: &Path,
+    platforms: &[&Platform],
+) -> Result<()> {
     checked(Command::new("cargo").args([
         "build",
         "--locked",
@@ -276,7 +313,7 @@ fn verify(tool: &Path, output: &Path, exe: &Path, wasmtime: &Path, scratch: &Pat
             .arg(&pkg)
             .arg(target_dir()?.join(WEB).join("release/maiko_patcher.wasm")),
     )?;
-    for platform in &PLATFORMS {
+    for platform in platforms {
         let target = platform.name;
         let kit = output.join(asset(target));
         let work = scratch.join(format!("worker-{target}"));
@@ -326,6 +363,24 @@ mod tests {
     use super::*;
     use std::io::Write;
     use zip::{ZipWriter, write::SimpleFileOptions};
+
+    #[test]
+    fn platform_groups_partition_all_release_kits() {
+        let names = |target| {
+            selected_platforms(target)
+                .iter()
+                .map(|platform| platform.name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(Some("linux")), ["linux"]);
+        assert_eq!(names(Some("windows")), ["windows"]);
+        assert_eq!(names(Some("macos")), ["macos", "web"]);
+        let grouped: Vec<_> = ["linux", "windows", "macos"]
+            .into_iter()
+            .flat_map(|target| names(Some(target)))
+            .collect();
+        assert_eq!(grouped, names(None));
+    }
 
     #[test]
     fn every_patcher_target_has_exactly_one_kit_platform() {

@@ -25,6 +25,14 @@ bun test web
 
 Cargo uses its configured shared target directory; do not override it.
 
+The release builds the shared WebAssembly compilers once, then builds runtime
+kits in parallel Linux, Windows and macOS groups. The macOS
+group also exports the browser kit from its newly built macOS kit. To build one
+group locally, run `cargo xtask kits --target linux --output kits` (or use
+`windows` or `macos`). Omit `--target` to build all four kits. Each invocation
+writes checksums for its own outputs; the release workflow collects all four
+archives and generates the combined `SHA256SUMS` before building the site.
+
 The website build (`bun run build`) optionally inserts `MAIKO_HEAD_INJECT` as
 HTML at the end of the page's `<head>`. The deployment workflow reads it from
 the repository Actions variable of the same name. Leave it unset for a build
