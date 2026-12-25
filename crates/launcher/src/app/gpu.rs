@@ -60,16 +60,18 @@ impl Gpu {
     pub(super) fn paint(
         &mut self,
         primitives: &[egui::ClippedPrimitive],
-        textures: &egui::TexturesDelta,
+        textures: &mut egui::TexturesDelta,
         pixels_per_point: f32,
     ) {
         // egui sends each texture delta only once. Even when the surface cannot
         // provide a frame (including during startup), retain its texture state:
         // later frames may contain only partial updates to these allocations.
-        for (id, deltas) in &textures.set {
+        // Drain applied commands so egui knows they were handled, including on
+        // skipped frames; dropping unapplied commands panics in debug builds.
+        for (id, deltas) in textures.set.drain() {
             for delta in deltas {
                 self.renderer
-                    .update_texture(&self.device, &self.queue, *id, delta);
+                    .update_texture(&self.device, &self.queue, id, &delta);
             }
         }
         let frame = match self.surface.get_current_texture() {
@@ -77,8 +79,8 @@ impl Gpu {
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             _ => {
                 self.surface.configure(&self.device, &self.config);
-                for id in &textures.free {
-                    self.renderer.free_texture(id);
+                for id in textures.free.drain() {
+                    self.renderer.free_texture(&id);
                 }
                 return;
             }
@@ -123,8 +125,8 @@ impl Gpu {
         commands.push(encoder.finish());
         self.queue.submit(commands);
         self.queue.present(frame);
-        for id in &textures.free {
-            self.renderer.free_texture(id);
+        for id in textures.free.drain() {
+            self.renderer.free_texture(&id);
         }
     }
 }

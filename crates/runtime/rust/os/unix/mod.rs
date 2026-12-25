@@ -14,4 +14,4 @@ pub(crate) use host::*;
 pub(crate) use memory::*;
 
 mod logging;
-pub(crate) use logging::{capture_output, write_console};
+pub(crate) use logging::{capture_output, logging_thread, write_console};

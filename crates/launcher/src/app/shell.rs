@@ -74,12 +74,16 @@ impl Shell {
                 self.app.key(*key, modifiers.shift);
             }
         }
-        let output = self.context.run_ui(input, |ui| self.app.ui(ui));
+        let mut output = self.context.run_ui(input, |ui| self.app.ui(ui));
         state.handle_platform_output(window, output.platform_output);
         let primitives = self
             .context
             .tessellate(output.shapes, output.pixels_per_point);
-        gpu.paint(&primitives, &output.textures_delta, output.pixels_per_point);
+        gpu.paint(
+            &primitives,
+            &mut output.textures_delta,
+            output.pixels_per_point,
+        );
         let delay = output
             .viewport_output
             .get(&egui::ViewportId::ROOT)

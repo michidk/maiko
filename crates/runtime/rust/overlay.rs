@@ -173,7 +173,7 @@ pub(crate) fn draw(target: Target<'_>, points: (u32, u32), pixels: (u32, u32)) {
             ..Default::default()
         };
         let panel = overlay.panel;
-        let output = overlay.context.run_ui(input, |ui| {
+        let mut output = overlay.context.run_ui(input, |ui| {
             egui::Window::new("Maiko")
                 .default_pos([16.0, 16.0])
                 .resizable(false)
@@ -191,9 +191,11 @@ pub(crate) fn draw(target: Target<'_>, points: (u32, u32), pixels: (u32, u32)) {
             size_in_pixels: [pixels.0, pixels.1],
             pixels_per_point: output.pixels_per_point,
         };
-        for (id, deltas) in &output.textures_delta.set {
+        // Consume applied commands, as in the launcher painter: egui rejects
+        // dropping nonempty texture deltas in debug builds.
+        for (id, deltas) in output.textures_delta.set.drain() {
             for delta in deltas {
-                renderer.update_texture(target.device, target.queue, *id, delta);
+                renderer.update_texture(target.device, target.queue, id, &delta);
             }
         }
         let extra = renderer.update_buffers(
@@ -229,8 +231,8 @@ pub(crate) fn draw(target: Target<'_>, points: (u32, u32), pixels: (u32, u32)) {
                 .forget_lifetime();
             renderer.render(&mut pass, &primitives, &screen);
         }
-        for id in &output.textures_delta.free {
-            renderer.free_texture(id);
+        for id in output.textures_delta.free.drain() {
+            renderer.free_texture(&id);
         }
     });
 }

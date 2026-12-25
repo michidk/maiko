@@ -198,9 +198,11 @@ pub fn write(arguments: fmt::Arguments<'_>) {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
+    // Native exit callbacks may still log after Rust has destroyed its current
+    // thread handle. Use the OS identifier without touching that handle's TLS.
     let record = format!(
-        "time={now} elapsed_ms={elapsed} thread={:?} {arguments}\n",
-        std::thread::current().id()
+        "time={now} elapsed_ms={elapsed} thread={} {arguments}\n",
+        crate::os::logging_thread()
     );
     #[cfg(target_arch = "wasm32")]
     crate::os::write_console(record.as_bytes());

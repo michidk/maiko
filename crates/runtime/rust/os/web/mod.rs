@@ -9,6 +9,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+/// Browser execution uses the page's single game thread.
+pub(crate) fn logging_thread() -> usize {
+    0
+}
+
 pub(crate) mod imports {
     #[link(wasm_import_module = "maiko")]
     unsafe extern "C" {

@@ -2,6 +2,12 @@
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, FromRawFd};
+
+/// A native identifier remains available after Rust's thread-local teardown.
+pub(crate) fn logging_thread() -> usize {
+    unsafe { libc::pthread_self() as usize }
+}
+
 pub(crate) fn capture_output(file: &File) -> io::Result<Option<File>> {
     let original = unsafe { libc::dup(2) };
     let console = (original >= 0).then(|| unsafe { File::from_raw_fd(original) });

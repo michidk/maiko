@@ -14,7 +14,7 @@ pub(crate) use memory::*;
 pub(crate) const NAME: &str = "Windows native x64";
 
 mod logging;
-pub(crate) use logging::{capture_output, write_console};
+pub(crate) use logging::{capture_output, logging_thread, write_console};
 
 mod paths;
 pub(crate) use paths::{default_game, disc_roots, remember_game};

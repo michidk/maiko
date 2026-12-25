@@ -3,6 +3,11 @@ use std::fs::File;
 use std::io;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle, IntoRawHandle};
 use windows_sys::Win32::System::Console::*;
+
+pub(crate) fn logging_thread() -> usize {
+    unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() as usize }
+}
+
 pub(crate) fn capture_output(file: &File) -> io::Result<Option<File>> {
     let original = unsafe { GetStdHandle(STD_ERROR_HANDLE) };
     let console =
