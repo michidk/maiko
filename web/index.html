@@ -42,7 +42,7 @@
         <label class="platform"><input type="radio" name="target" value="windows"><span><strong>Windows</strong><small>64-bit · Windows 10 or newer</small></span></label>
         <label class="platform"><input type="radio" name="target" value="linux"><span><strong>Linux</strong><small>64-bit · glibc 2.36+ · X11/XWayland</small></span></label>
         <label class="platform"><input type="radio" name="target" value="macos"><span><strong>macOS</strong><small>macOS 11+ · Apple Silicon / Intel</small></span></label>
-        <label class="platform"><input type="radio" name="target" value="web"><span><strong>Browser</strong><small>Preview · Chrome / Edge 137+</small></span></label>
+        <label class="platform"><input type="radio" name="target" value="web"><span><strong>Browser</strong><small>Chrome / Edge 137+</small></span></label>
         </div>
       </fieldset>
       <p id="detection" class="hint"></p>
@@ -52,7 +52,7 @@
       <p class="hint" id="glide-help"><strong>Glide version only.</strong> Maiko needs <code>RGFX.EXE</code>, the 3dfx Glide version of the game. The Steam release ships only <code>RG.EXE</code>, the software-rendered version, and does not work with Maiko.</p>
       <label id="dropzone" class="dropzone"><input type="file" id="executable" accept=".exe" aria-describedby="file-help"><span id="dz-name" class="dz-name">Choose RGFX.EXE or drop it here</span><span id="dz-detail" class="dz-detail">Only this one file is needed.</span></label>
       <label id="folderzone" class="dropzone" hidden><input type="file" id="game-folder" webkitdirectory aria-describedby="file-help web-requirements"><span id="folder-name" class="dz-name">Choose your Redguard folder</span><span class="dz-detail">Your game files stay on this device.</span></label>
-      <p id="web-requirements" class="hint" hidden>Browser play is a preview for desktop Chrome and Edge 137 or newer. It needs WebGPU and may have visual issues. The first build takes several minutes. Saved games stay in this browser profile.</p>
+      <p id="web-requirements" class="hint" hidden>Browser play supports desktop Chrome and Edge 137 or newer and requires WebGPU. The first build takes several minutes. Saved games stay in this browser profile.</p>
       <p id="web-support" class="hint" role="status" hidden></p>
       <div id="v5-option" class="option-group">
         <label class="option"><input type="checkbox" id="v5-fixes" aria-describedby="v5-help"><span><strong>Version 5 fixes</strong><small id="v5-help">Adds the bug fixes of the later build 5.0 executable: no rope grab while dying, no stutter when falling off a ledge, no crash on unbound object textures, voiceless dialogue lines shown as subtitles, and more. Off by default.</small></span></label>
