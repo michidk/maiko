@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { injectHead } from './head.js';
+import { pinReleaseLink } from './release.js';
 
 function command(args) {
   const result = Bun.spawnSync(args, { stdout: 'inherit', stderr: 'inherit' });
@@ -66,10 +67,8 @@ for (const [file, dependency] of [
 }
 // The version commit sets it, so it names the release whose kits the site serves.
 const release = `v${metadata.packages.find(item => item.name === 'maiko-runtime').version}`;
-const html = await readFile('web/dist/index.html', 'utf8');
-if (!html.includes('releases/latest">Latest release<')) throw new Error('index.html lost its release link');
-await Bun.write('web/dist/index.html', html.replace('./style.css', `./style.css?v=${version}`).replace('./main.js', `./main.js?v=${version}`)
-  .replace('releases/latest">Latest release<', `releases/tag/${release}">${release}<`));
+const html = await pinReleaseLink(await readFile('web/dist/index.html', 'utf8'), release);
+await Bun.write('web/dist/index.html', html.replace('./style.css', `./style.css?v=${version}`).replace('./main.js', `./main.js?v=${version}`));
 let css = await readFile('web/dist/style.css', 'utf8');
 for (const name of fonts) css = css.replaceAll(`./fonts/${name}`, `./fonts/${name}?v=${version}`);
 css = css.replace("url('stros-mkai.webp')", `url('stros-mkai.webp?v=${version}')`);

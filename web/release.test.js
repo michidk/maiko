@@ -2,8 +2,29 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pinReleaseLink } from './release.js';
 
 const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+
+test('the real page pins its release link without losing the build-tools guidance', async () => {
+  const html = await pinReleaseLink(page, 'v1.1.6');
+  expect(html).toContain('href="https://github.com/michidk/maiko/releases/tag/v1.1.6"');
+  expect(html).toContain('Release build tools (v1.1.6)</a>');
+  expect(html).not.toContain('releases/latest');
+  expect(html).toContain('runtime kits on GitHub are only partial build inputs');
+});
+
+test('release pinning does not depend on the link label or alter other links', async () => {
+  const html = await pinReleaseLink(page.replace('Release build tools', 'Download build tools'), 'v2.0.0');
+  expect(html).toContain('Download build tools (v2.0.0)</a>');
+  expect(html).toContain('href="https://github.com/michidk/maiko">GitHub</a>');
+});
+
+test('missing or duplicate release links still fail the website build', async () => {
+  await expect(pinReleaseLink(page.replace('class="release"', 'class="other"'), 'v1.1.6')).rejects.toThrow('one release build-tools link');
+  await expect(pinReleaseLink(page + page, 'v1.1.6')).rejects.toThrow('one release build-tools link');
+});
 
 test('release notes put playable-package guidance before the changelog', () => {
   const script = workflow.match(/      - name: Add download guidance before the changelog\n        run: \|\n([\s\S]*?)(?=      - name:)/)?.[1];
