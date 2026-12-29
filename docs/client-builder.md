@@ -1,10 +1,14 @@
 # Build a package in your browser or terminal
 
+**Want to play? Use the [Maiko website](https://michidk.github.io/maiko/) (recommended).** Choose your system, select your owned `RGFX.EXE`, build and download `maiko-windows.zip`, `maiko-linux.zip` or `maiko-macos.zip`. Extract the whole ZIP and start its launcher. Choose **Browser** instead to build and play on the website. Nothing is uploaded.
+
+**The release's runtime-kit ZIPs are partial build inputs, not playable packages.** Desktop kits include a launcher but no generated game executable. Do not run a launcher from a kit's `runtime` folder. The website downloads these inputs for you; only CLI users need to download them manually.
+
 The static GitHub Pages site accepts your owned `RGFX.EXE`, detects Windows, Linux or macOS with a manual override. Each selection builds and downloads a runtime ZIP. Mac packages contain both Intel and Apple Silicon executables in one universal binary. A worker does the work entirely on your device. The page fetches static runtime kits; it never uploads your executable, generated assembly or package.
 
 Both interfaces use the same Rust library for input validation and package creation. The browser uses an isolated worker; the CLI uses a private temporary directory.
 
-The kits include controller support and automatic game-folder discovery. Start the launcher, `launcher.exe` on Windows or `./maiko` on Linux and macOS; it asks for the game folder only if it cannot find it, then shows Redguard's original start window with artwork read from the installation's `REDGUARD.EXE`. The included README repeats this.
+The generated packages include controller support and automatic game-folder discovery. Start the launcher, `launcher.exe` on Windows or `./maiko` on Linux and macOS; it asks for the game folder only if it cannot find it, then shows Redguard's original start window with artwork read from the installation's `REDGUARD.EXE`. The included README repeats this.
 
 For macOS, select `RGFX.EXE`, build the ZIP and extract it. Open the `maiko`
 launcher and select your owned installation when asked. See the [Mac launch guide](../platforms/macos/LAUNCH.md)
@@ -18,16 +22,16 @@ and releases its compiler state.
 
 ## Use the local CLI
 
-Download the patcher for your system from a versioned release and install [Wasmtime](https://wasmtime.dev/). Alternatively, install Rust and build the patcher yourself:
+Download **Maiko Builder** for your system (`maiko-builder-windows-x86_64.tar.gz` or `maiko-builder-linux-x86_64.tar.gz`) from a versioned release and install [Wasmtime](https://wasmtime.dev/). Older releases call this tool `maiko-patcher`; use that executable name with those releases. Alternatively, install Rust and build the current CLI yourself:
 
 ```sh
-cargo build --locked --release -p maiko-patcher --bin maiko-patcher
+cargo build --locked --release -p maiko-patcher --bin maiko-builder
 ```
 
 Download the matching runtime kit from the same release, and run:
 
 ```sh
-maiko-patcher build --input /path/to/RGFX.EXE --target linux \
+maiko-builder build --input /path/to/RGFX.EXE --target linux \
   --kit maiko-runtime-kit-linux.zip --output maiko-linux.zip
 ```
 
@@ -80,13 +84,13 @@ The notice files that have no source in the repository, and the Mac notices (`LI
 
 Run **Bump version and tag** on `main` to increment all four Rust packages together. It uses the Releaser App to publish a GitHub-signed commit and a `vX.Y.Z` tag. The workflow requires `RELEASER_APP_ID` and `RELEASER_APP_PRIVATE_KEY`, distributed through the shared workflows repository. It checks the published signature and contributor trailers before creating the tag. If tagging fails after the commit succeeds, create the matching tag on that commit to resume; rerunning the bump would increment the version again.
 
-A stable `vX.Y.Z` tag starts the release workflow. Tags must point to a commit on main and match every package version. Source checks, the three runtime kits, Windows and Linux patcher tests/builds and the browser build must all succeed before publication; the kits job caches the WebAssembly compilers between releases. Manual dispatch defaults to a dry run: it builds and tests release artifacts on main without publishing. To retry publication, dispatch on the existing tag with `dry_run=false`.
+A stable `vX.Y.Z` tag starts the release workflow. Tags must point to a commit on main and match every package version. Source checks, the runtime kits, Windows and Linux builder tests/builds and the browser build must all succeed before publication; the kits job caches the WebAssembly compilers between releases. Manual dispatch defaults to a dry run: it builds and tests release artifacts on main without publishing. To retry publication, dispatch on the existing tag with `dry_run=false`.
 
 Each release contains:
 
-- `maiko-patcher-linux-x86_64.tar.gz` and `maiko-patcher-windows-x86_64.tar.gz`: standalone CLI, licence and usage instructions. Wasmtime is installed separately. The Linux CLI is statically linked with musl; the runtime kit has its own desktop and glibc requirements above.
+- `maiko-builder-linux-x86_64.tar.gz` and `maiko-builder-windows-x86_64.tar.gz`: standalone CLI, licence and usage instructions (named `maiko-patcher-*` in older releases). Wasmtime is installed separately. The Linux CLI is statically linked with musl; the runtime kit has its own desktop and glibc requirements above.
 - `maiko-browser.tar.gz`: the complete static builder, including its checked support kits.
-- `maiko-runtime-kit-linux.zip`, `maiko-runtime-kit-windows.zip` and `maiko-runtime-kit-macos.zip`: the kits this release built and the browser serves, with their upstream notices. The Linux and Windows kits also work with the CLI's `--kit` option.
+- `maiko-runtime-kit-linux.zip`, `maiko-runtime-kit-windows.zip`, `maiko-runtime-kit-macos.zip` and `maiko-runtime-kit-web.zip`: partial build inputs this release built and the browser serves, with their upstream notices; not playable packages. The Linux and Windows kits also work with the CLI's `--kit` option.
 - `SHA256SUMS`, `LICENSE` and `README.md`.
 
 The workflow stages all assets in a draft and publishes only after uploads succeed. Retrying preserves an already published release. After publication, Pages deploys the browser from that release, so one run of **Bump version and tag** builds, releases and deploys everything.

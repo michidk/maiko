@@ -15,7 +15,7 @@ fn run() -> Result<(), String> {
             let get = |name| flags.get(name).copied().ok_or_else(|| format!("Missing {name}"));
             maiko_patcher::native::build(maiko_patcher::native::BuildOptions { input: Path::new(get("--input")?), kit: Path::new(get("--kit")?), target: maiko_patcher::kit::Target::parse(get("--target")?)?, output: Path::new(get("--output")?), wasmtime: flags.get("--wasmtime").copied().unwrap_or("wasmtime"), options: Options { v5_fixes } })
         }
-        _ => Err("Usage: maiko-patcher build --input RGFX.EXE --target linux|windows --kit KIT.zip --output PACKAGE.zip [--wasmtime PATH] [--v5-fixes]".into())
+        _ => Err("Usage: maiko-builder build --input RGFX.EXE --target linux|windows --kit KIT.zip --output PACKAGE.zip [--wasmtime PATH] [--v5-fixes]".into())
     }
 }
 

@@ -212,7 +212,7 @@ pub(super) fn build(
         "--bin",
         "maiko-kit",
         "--bin",
-        "maiko-patcher",
+        "maiko-builder",
     ]))?;
     checked(Command::new("cargo").args(["fetch", "--locked"]))?;
     let tool = target_dir()?.join("release/maiko-kit");
@@ -343,7 +343,7 @@ fn verify(
         )?;
         if platform.desktop.is_some() {
             checked(
-                Command::new(tool.with_file_name("maiko-patcher"))
+                Command::new(tool.with_file_name("maiko-builder"))
                     .args(["build", "--input"])
                     .arg(exe)
                     .args(["--target", target, "--kit"])

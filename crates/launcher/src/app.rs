@@ -69,6 +69,7 @@ enum Dialog {
     Support,
     /// A report was written (or failed); `true` when the game had stopped unexpectedly.
     Report(bool, Result<PathBuf, String>),
+    BuildRequired(String),
     Error(String),
 }
 
@@ -224,6 +225,10 @@ impl App {
     }
 
     fn play(&mut self) {
+        if let Some(message) = crate::package::missing_game(&self.program) {
+            self.dialog = Dialog::BuildRequired(message);
+            return;
+        }
         let Some(game) = self.game.clone() else {
             return;
         };
@@ -381,6 +386,7 @@ impl App {
             Dialog::Support => "Technical Support",
             Dialog::Report(true, _) => "Redguard stopped",
             Dialog::Report(false, _) => "Report saved",
+            Dialog::BuildRequired(_) => "Build your package",
             Dialog::Error(_) => "Something went wrong",
         };
         if let Some(font) = &self.title_font
@@ -408,6 +414,7 @@ impl App {
             }
             Dialog::Support => support_dialog(context, &title),
             Dialog::Report(crashed, result) => report_dialog(context, &title, *crashed, result),
+            Dialog::BuildRequired(text) => build_required_dialog(context, &title, text),
             Dialog::Error(text) => error_dialog(context, &title, text),
         };
         self.quit |= outcome.quit;

@@ -53,6 +53,7 @@ Typical causes:
 
 | Message or symptom | What to do |
 |---|---|
+| "Build your package" / a missing `maiko.exe` or `redguard-native` | A runtime kit is only partial build inputs, not a playable game. Use the [Maiko website](https://michidk.github.io/maiko/) with your owned `RGFX.EXE`, build and extract the entire generated `maiko-windows.zip`, `maiko-linux.zip` or `maiko-macos.zip`, then start its launcher. You can also build and play on the website by choosing Browser. If you already built a package, check that its executable was extracted and not quarantined. |
 | "The game folder could not be used" | The chosen folder does not contain a recognized `RGFX.EXE`. Choose the inner Redguard folder; if it is right, your `RGFX.EXE` is not one of the builds Maiko recognizes, so report its SHA-256 (the log prints it) and where you got it. |
 | A black window or no window | Choose another **Renderer** in the launcher's Game Options, check that your graphics driver supports Vulkan or OpenGL, and include the log in a report. |
 | The log says `Native audio device failed` | The game could not open a sound device. Check your default Windows playback device and include the log if it persists. |
@@ -60,14 +61,15 @@ Typical causes:
 
 ## Reporting problems
 
-Every launch writes a session log under `%LOCALAPPDATA%/Maiko/logs` on Windows,
+Every game process that starts writes a session log under `%LOCALAPPDATA%/Maiko/logs` on Windows,
 `$XDG_STATE_HOME/maiko/logs` or `~/.local/state/maiko/logs` on Linux, and
 `~/Library/Logs/Maiko/` on macOS. The newest seven logs are kept. Set
 `MAIKO_LOG_DIR` to choose a different directory. The log records scene and menu changes;
 `MAIKO_TRACE=1` adds the detailed state samples the developer tests use.
 
-When the game was started from the launcher and crashes, freezes and has to be closed, or fails
-to start, the launcher saves `Maiko-crash-DATE_TIME.zip` (UTC) in the `crash-reports` folder
+If the launcher cannot start the game process (for example, because its executable is missing), no new game log or automatic crash report is produced. The launcher shows an explanation; **Technical Support › Create report** can still collect the available diagnostics, but any included log may be from an earlier run.
+
+When the game was started from the launcher and exits with a failure status, the launcher saves `Maiko-crash-DATE_TIME.zip` (UTC) in the `crash-reports` folder
 inside the log folder and offers to open an issue. It holds the run's log, the last screenshot, the system details (OS, CPU, graphics
 driver, Maiko version, the names and sizes of the files in the game folder), the launcher
 settings, your INI files and your newest save; never any game files. **Technical Support ›
@@ -83,7 +85,7 @@ Open an issue and attach the report, or the newest session log. Say what you wer
 
 ## Version 5 fixes
 
-The 1998 demo ships a later build of `RGFX.EXE`: version 1.0, build 5.0, where the GOG and CD executable is build 1.0. Maiko can build your executable with that build's fixes. Tick **Version 5 fixes** in the browser builder or pass `--v5-fixes` to the patcher. They are off by default. With them:
+The 1998 demo ships a later build of `RGFX.EXE`: version 1.0, build 5.0, where the GOG and CD executable is build 1.0. Maiko can build your executable with that build's fixes. Tick **Version 5 fixes** in the browser builder or pass `--v5-fixes` to Maiko Builder. They are off by default. With them:
 
 - a dying player no longer grabs a rope or hook;
 - a fall off a ledge starts clear of the edge instead of stuttering on it;

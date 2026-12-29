@@ -52,7 +52,26 @@ The trade-off is scope. An emulator runs thousands of games unchanged; Maiko sup
 
 You need the **GOG release** of Redguard (or the original CD): its `RGFX.EXE` is the Glide executable Maiko is built from. The Steam release ships only the software-rendered `RG.EXE` and does not work. Maiko recognizes three builds of `RGFX.EXE` and refuses any other.
 
-**In the browser (easiest):** open the [Maiko builder](https://michidk.github.io/maiko/), select your `RGFX.EXE` and wait a few minutes. The build runs in your browser; nothing is uploaded.
+### Recommended: use the website
+
+1. Open the [Maiko builder](https://michidk.github.io/maiko/) and choose Windows, Linux or macOS.
+2. Select your owned `RGFX.EXE` and click **Build package**. Everything runs locally in your browser; nothing is uploaded or changed in your installation.
+3. Download the generated **`maiko-windows.zip`**, **`maiko-linux.zip`** or **`maiko-macos.zip`**. Extract the entire ZIP into its own writable folder, then start `launcher.exe` on Windows or `./maiko` on Linux and macOS.
+
+To play on the website instead, choose **Browser**, select your game folder, build and click **Play Redguard**.
+
+### What should I download from Releases?
+
+**To play, use the website above. Release attachments are build tools, not ready-to-play packages.** The game executable must be built from your own `RGFX.EXE`; we do not distribute it.
+
+| Download | Who needs it? |
+|---|---|
+| `maiko-builder-windows-x86_64.tar.gz` / `maiko-builder-linux-x86_64.tar.gz` | Advanced users who want the command-line **Maiko Builder** (called `maiko-patcher` in older releases). Also requires Wasmtime and the matching runtime kit from the same release. |
+| `maiko-runtime-kit-{windows,linux,macos,web}.zip` | Build inputs used by the website or CLI. **Not playable on their own:** desktop kits include a launcher, but not the generated game executable. Do not start the launcher from a kit's `runtime` folder. |
+| `maiko-browser.tar.gz` | People self-hosting the builder website, not players installing the desktop game. |
+| Source code archives | Developers building Maiko from source. |
+
+The website fetches the build inputs automatically. You do not need to download any release attachment when using it.
 
 [Watch the video guide](https://www.youtube.com/watch?v=EP6OcLl9wWo) for building, installing and playing on Windows, Mac and Linux.
 
@@ -60,11 +79,11 @@ You need the **GOG release** of Redguard (or the original CD): its `RGFX.EXE` is
   <a href="https://www.youtube.com/watch?v=EP6OcLl9wWo"><img src="docs/images/video-guide.webp" width="640" alt="Play the video guide: build and play Redguard with Maiko"></a>
 </p>
 
-**On the command line:** download `maiko-patcher` and the runtime kit for your system from the [latest release](https://github.com/michidk/maiko/releases/latest), install [Wasmtime](https://wasmtime.dev/), then:
+**On the command line:** download Maiko Builder and the runtime kit for your system from the [latest release](https://github.com/michidk/maiko/releases/latest), install [Wasmtime](https://wasmtime.dev/), then:
 
 ```sh
-maiko-patcher build --input /path/to/Redguard/RGFX.EXE --target linux \
-  --kit maiko-runtime-kit-linux.zip --output maiko-linux-x64.zip
+maiko-builder build --input /path/to/Redguard/RGFX.EXE --target linux \
+  --kit maiko-runtime-kit-linux.zip --output maiko-linux.zip
 ```
 
 Use `--target windows` with the Windows kit, and `--v5-fixes` for the version 5 fixes. Mac packages come from the browser builder only. See [docs/client-builder.md](docs/client-builder.md) for details.

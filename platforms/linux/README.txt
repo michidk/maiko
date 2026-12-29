@@ -1,5 +1,7 @@
 Maiko native runtime for Linux (x86-64)
 
+If this folder is named runtime inside an extracted maiko-runtime-kit-linux ZIP, it is only build inputs, not a playable package. Do not start its launcher. Open https://michidk.github.io/maiko/, choose Linux and your owned RGFX.EXE, build and extract the generated maiko-linux.zip instead. You can also choose Browser to build and play on the website. Nothing is uploaded.
+
 You need your own copy of The Elder Scrolls Adventures: Redguard. Keep these files together in a folder of their own that you can write to, not inside your game folder.
 
 Run ./maiko, the launcher, on an X11 or Wayland desktop with a Vulkan or OpenGL (EGL) driver. It needs glibc 2.36 or newer and the system's ALSA and udev libraries (libasound.so.2, libudev.so.1), which every desktop distribution installs.

@@ -254,6 +254,26 @@ pub(super) fn report_dialog(
     outcome
 }
 
+pub(super) fn build_required_dialog(context: &egui::Context, title: &Title, text: &str) -> Outcome {
+    let mut outcome = Outcome::default();
+    dialog(context, title, |ui| {
+        egui::ScrollArea::vertical()
+            .max_height((context.content_rect().height() - 180.0).max(64.0))
+            .show(ui, |ui| {
+                ui.label(text);
+            });
+        footer(ui, |ui| {
+            if secondary(ui, "Close").clicked() {
+                outcome.close = true;
+            }
+            if primary(ui, "Open Maiko website").clicked() {
+                let _ = open::that_detached(crate::package::BUILDER);
+            }
+        });
+    });
+    outcome
+}
+
 pub(super) fn error_dialog(context: &egui::Context, title: &Title, text: &str) -> Outcome {
     let mut outcome = Outcome::default();
     dialog(context, title, |ui| {
@@ -270,6 +290,56 @@ pub(super) fn error_dialog(context: &egui::Context, title: &Title, text: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_guidance_keeps_the_website_button_visible_with_long_paths() {
+        let context = egui::Context::default();
+        super::super::theme::theme(&context);
+        let title = Title {
+            text: "Build your package",
+            texture: None,
+        };
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 480.0));
+        let root = tempfile::tempdir().unwrap();
+        let message = crate::package::missing_game(root.path()).unwrap()
+            + &"/a/very/long/package/path".repeat(100);
+        for _ in 0..3 {
+            let mut output = context.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |_| {
+                    build_required_dialog(&context, &title, &message);
+                },
+            );
+            output.textures_delta.clear();
+            if context.cumulative_frame_nr() < 3 {
+                continue;
+            }
+            let rect = context
+                .memory(|memory| memory.area_rect(egui::Id::unique(Some(title.text))))
+                .expect("build guidance dialog");
+            assert!(screen.contains_rect(rect));
+            for label in ["Close", "Open Maiko website"] {
+                let (clip, bounds) = output
+                    .shapes
+                    .iter()
+                    .find_map(|shape| match &shape.shape {
+                        egui::epaint::Shape::Text(text) if text.galley.text() == label => {
+                            Some((shape.clip_rect, text.visual_bounding_rect()))
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing footer label: {label}"));
+                assert!(
+                    screen.contains_rect(bounds),
+                    "{label} is outside the window"
+                );
+                assert!(clip.contains_rect(bounds), "{label} is clipped");
+            }
+        }
+    }
 
     #[test]
     fn options_fit_the_original_launcher_with_a_visible_footer() {
