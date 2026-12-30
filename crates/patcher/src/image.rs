@@ -408,6 +408,49 @@ mod tests {
         assert!(addresses.len() > 1000);
         assert!(build5_sites().unwrap().len() > 60);
     }
+    /// Build 5.0 inputs fail to translate when a table names a build 1.0 address that
+    /// addresses.sci lacks, or replaces a site that sites.sci has no hash for (issue #66).
+    /// Checked here so a new patch cannot break the demo build without the demo executable.
+    #[test]
+    fn build5_tables_cover_every_patch() {
+        // Objects of the build 1.0 image; relabel() leaves labels outside them unchanged.
+        const REFERENCE_SPAN: std::ops::Range<u32> = 0x10000..0x3f0edc;
+        let addresses = build5_addresses().unwrap();
+        let sites = build5_sites().unwrap();
+        let label = Regex::new(r"\bloc_([0-9A-F]{5,6})\b").unwrap();
+        let mut missing = Vec::new();
+        for (path, bytes) in crate::prepare::SOURCES {
+            let relabeled = ["metadata/", "native-metadata/", "llasm-metadata/"]
+                .iter()
+                .any(|prefix| path.starts_with(prefix));
+            // The version 5 fixes apply only to the build 1.0 image.
+            if !relabeled || !path.ends_with(".sci") || path.ends_with("/v5_fixes.sci") {
+                continue;
+            }
+            let text = std::str::from_utf8(bytes).unwrap();
+            for line in text.lines().filter(|line| !line.starts_with('#')) {
+                for capture in label.captures_iter(line) {
+                    let address = u32::from_str_radix(&capture[1], 16).unwrap();
+                    if REFERENCE_SPAN.contains(&address) && !addresses.contains_key(&address) {
+                        missing.push(format!("{path}: loc_{address:X} has no build 5.0 address"));
+                    }
+                }
+            }
+            if path.ends_with("/instruction_replacements.sci") {
+                for entry in crate::prepare::parse_table(bytes).unwrap() {
+                    if !sites.contains_key(&(entry.address, entry.len)) {
+                        missing.push(format!(
+                            "{path}: loc_{:X},{} has no build 5.0 site hash",
+                            entry.address, entry.len
+                        ));
+                    }
+                }
+            }
+        }
+        missing.sort();
+        missing.dedup();
+        assert!(missing.is_empty(), "{}", missing.join("\n"));
+    }
     #[test]
     fn restores_moved_alias_names_after_translation() {
         let text = "loc_1A3865:\nrg_reference_loc_1A3865:\nmov eax, [loc_1A3865]\nmov eax, [rg_reference_loc_1A3865]\n";
