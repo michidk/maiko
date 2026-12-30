@@ -111,3 +111,4 @@ loc_1EEC54,loc_1EEC54
 loc_1F29C4,loc_1F29C4
 loc_1F29E0,loc_1F29E0
 loc_1A3F5C,loc_1A3F5C
+loc_A069B,loc_A069B
