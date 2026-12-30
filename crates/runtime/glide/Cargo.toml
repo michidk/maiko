@@ -18,4 +18,4 @@ llasm = ["maiko-runtime/llasm"]
 [dependencies]
 maiko-runtime = { path = ".." }
 # Share wgpu 30 device types with egui-wgpu; 0.7.0 includes the presentation uniform fix.
-rustyglide = { version = "=0.7.0", default-features = false, features = ["wgpu30"] }
+rustyglide = { version = "=0.8.0", default-features = false, features = ["wgpu30"] }
