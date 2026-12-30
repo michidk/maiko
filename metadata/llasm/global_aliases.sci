@@ -65,3 +65,5 @@ loc_5F761,loc_5F761
 loc_1F9D84,loc_1F9D84
 loc_1A6577,loc_1A6577
 loc_1FA7B4,loc_1FA7B4
+loc_A069B,loc_A069B
+loc_A06BF,loc_A06BF

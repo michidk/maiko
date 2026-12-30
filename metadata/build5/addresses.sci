@@ -52,6 +52,8 @@ loc_5543A,loc_554AA
 loc_55441,loc_554B1
 loc_55443,loc_554B3
 loc_5544F,loc_554BF
+loc_56BBB,loc_56C2B
+loc_56BC5,loc_56C35
 loc_5F6BC,loc_5F753
 loc_5F6C1,loc_5F758
 loc_5F761,loc_5F7F8
@@ -65,6 +67,9 @@ loc_9AC00,loc_9B024
 loc_9AC64,loc_9B088
 loc_9AC6A,loc_9B08E
 loc_9AC81,loc_9B0A5
+loc_A069B,loc_A0AD7
+loc_A06B4,loc_A0AF0
+loc_A06BF,loc_A0AFB
 loc_A17C8,loc_A1C4B
 loc_A1A06,loc_A1E89
 loc_AB81A,loc_ABC9D

@@ -49,6 +49,8 @@ pub(super) fn link_inputs(platform: &str, output: &Path) -> Result<()> {
     let mut cmd = Command::new("docker");
     cmd.args([
         "exec",
+        "-e",
+        concat!("MAIKO_VERSION=", env!("CARGO_PKG_VERSION")),
         &container.name,
         "timeout",
         "1200",

@@ -277,6 +277,24 @@ loc_BCB2D,2,mov eax,[eax]|test eax,eax|jz loc_BCB4F
 # sha256: 7891d3d56ef3106aec0998ecabbc1d924863e15a03a4fd3ff312f341f9b58c68
 loc_1631B1,2,test edx,edx|jz loc_163386|mov al,[edx]
 
+# == List unlink that empties the list (rope release, goblin hit)
+# Original: after unlinking a node, the routine at loc_56B5C reloads the owner's list head from [owner+0x52] and clears the head's back pointer with MOV DWORD [head+4],0, without checking for null.
+# Replacement: when the reloaded head is null, skip the clear and continue at loc_56BC5; otherwise the original store.
+# Effect: removing the only node of a list no longer writes to address 4. Every non-empty list is unlinked exactly as before.
+# Why: when the removed node was the last one the head becomes null. DOS4GW lets the write to address 4 land in low memory; a native process faults. Skipping it leaves no list state to fix, because the list is empty.
+# Evidence: issue #57 (fault at loc_56BBB writing address 4, EAX=0), reported when letting go at the end of the rope behind the waterfall and once when hit by a goblin. Fix contributed by opparco (opparco/maiko 5e02722).
+# sha256: 70bd6ad5f0ecd5399686b213236244e99ad54e8fd21a4cc29ac4487a69888981
+loc_56BBB,10,mov eax,[eax+0x52]|test eax,eax|jz loc_56BC5|mov dword [eax+4],0
+
+# == Empty slot in the four-slot check (troll in the Goblin Caverns)
+# Original: the loop at loc_A0693 loads a slot pointer from [entry+0x129] for each of four slots and compares DWORD [pointer] with 1, without checking for null.
+# Replacement: when the slot pointer is null, continue with the next slot (loc_A069B); otherwise the original compare, jumping to loc_A069B directly when it is not 1 instead of through the original JNZ to loc_A06C8, which only jumps there. global_aliases.sci exports loc_A069B, because the replaced JNZ was the translator's only path to it.
+# Effect: an empty slot counts as "not 1" instead of faulting. Every non-null slot is checked exactly as before.
+# Why: DOS4GW reads address 0 as the first interrupt vector, a real-mode far pointer that is not 1, so "not 1" is also what DOS did; a native process faults.
+# Evidence: issue #59 (fault at loc_A06B4 reading address 0, EAX=0), reproducible by slashing the troll in the Goblin Caverns. Fix contributed by opparco (opparco/maiko 4d7cfa3).
+# sha256: 7c2b433064fdd2c4540053b288993e2ea03e1379c7859b771e7d38d3b24cc083
+loc_A06B4,11,mov eax,[eax+0x129]|test eax,eax|jz loc_A069B|cmp dword [eax],1|jne loc_A069B
+
 # == Unsupported 16-bit transitions (fatal trap)
 # Original: a far jump (66 EA offset:selector) from 32-bit code into 16-bit code.
 # Replacement: UD2.
