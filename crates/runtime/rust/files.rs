@@ -528,8 +528,15 @@ fn entries(storage: Option<&Storage>, request: &str, filter: u32) -> io::Result<
         })
         .and_then(|s| s.user.as_ref());
     let mut result = Vec::new();
+    // The user folder's MAPS may be spelled in any case (GOG installs have `maps`). Missing it
+    // made the whole search fail, so New Game left the previous game's map states (issue #64).
+    let overlay_maps = overlay.and_then(|u| {
+        storage::case_name(&u.dir, std::ffi::OsStr::new("MAPS"), false)
+            .ok()
+            .map(|name| u.path.join(name))
+    });
     for (phase, directory) in
-        std::iter::once((false, path)).chain(overlay.map(|u| (true, u.path.join("MAPS"))))
+        std::iter::once((false, path)).chain(overlay_maps.map(|maps| (true, maps)))
     {
         for entry in crate::fs::read_dir(directory)? {
             let entry = entry?;
@@ -586,6 +593,23 @@ mod tests {
         assert!(dos_name("SAVEGAME.099"));
         assert!(!dos_name("goggame-123456789.info"));
         assert!(!dos_name("a.b.c"));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn map_states_are_listed_in_a_lowercase_maps_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        crate::fs::create_dir(folder.path().join("maps")).unwrap();
+        crate::fs::write(folder.path().join("maps/START.TSG"), "state").unwrap();
+        crate::fs::write(folder.path().join("maps/START.RGM"), "world").unwrap();
+        let mut storage = Storage::select(folder.path()).unwrap();
+        storage.use_game_folder().unwrap();
+        let names: Vec<_> = entries(Some(&storage), r"C:MAPS\*.*", 16)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        assert!(names.contains(&"START.TSG".to_owned()), "{names:?}");
+        assert!(names.contains(&"START.RGM".to_owned()), "{names:?}");
     }
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
