@@ -56,7 +56,7 @@ You need the **GOG release** of Redguard (or the original CD): its `RGFX.EXE` is
 
 1. Open the [Maiko builder](https://michidk.github.io/maiko/) and choose Windows, Linux or macOS.
 2. Select your owned `RGFX.EXE` and click **Build package**. Everything runs locally in your browser; nothing is uploaded or changed in your installation.
-3. Download the generated **`maiko-windows.zip`**, **`maiko-linux.zip`** or **`maiko-macos.zip`**. Extract the entire ZIP into its own writable folder, then start `launcher.exe` on Windows or `./maiko` on Linux and macOS.
+3. Download the generated **`maiko-windows.zip`**, **`maiko-linux.zip`** or **`maiko-macos.zip`**. Extract the entire ZIP into its own writable folder, then start `maiko-launcher.exe` on Windows or `./maiko` on Linux and macOS.
 
 To play on the website instead, choose **Browser**, select your game folder, build and click **Play Redguard**.
 
@@ -90,7 +90,7 @@ Use `--target windows` with the Windows kit, and `--v5-fixes` for the version 5 
 
 ## Play
 
-Extract the ZIP into **its own writable folder** (not the game folder) and start the launcher: `launcher.exe` on Windows, `./maiko` on Linux and macOS. It finds your game in the usual GOG, Wine, Heroic and Lutris folders and only asks if it finds nothing. Click **Play Redguard**.
+Extract the ZIP into **its own writable folder** (not the game folder) and start the launcher: `maiko-launcher.exe` on Windows, `./maiko` on Linux and macOS. It finds your game in the usual GOG, Wine, Heroic and Lutris folders and only asks if it finds nothing. Click **Play Redguard**.
 
 - **Windows:** 64-bit Windows 10 or newer.
 - **Linux:** x86-64 with glibc 2.36 or newer, Wayland or X11, and a Vulkan or OpenGL driver.

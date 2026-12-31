@@ -230,7 +230,7 @@ pub const PLATFORMS: [Platform; 4] = [
         desktop: Some(Link {
             image: IMAGE,
             memory: "4g",
-            launcher: "launcher.exe",
+            launcher: "maiko-launcher.exe",
         }),
     },
     Platform {

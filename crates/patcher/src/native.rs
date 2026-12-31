@@ -128,8 +128,9 @@ pub fn build(options: BuildOptions<'_>) -> Result<()> {
         execute("nasm", &args)?;
     }
     eprintln!("Linking the native executable...");
-    write_files(&work, &crate::link::files(&kit))?;
-    let (args, output) = crate::link::command(options.target)?;
+    let inputs = crate::link::files(&kit);
+    write_files(&work, &inputs)?;
+    let (args, output) = crate::link::command(options.target, &inputs)?;
     execute("lld", &args)?;
     let executable = read_limited(&work.join(output), 256 * 1024 * 1024)?;
     let package = kit.package(&executable)?;

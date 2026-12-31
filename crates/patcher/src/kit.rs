@@ -265,10 +265,13 @@ impl Kit {
             if name == "LICENSES.txt" {
                 continue;
             }
+            // Kits name the launcher launcher.exe (v1.1.7 and earlier) or maiko-launcher.exe.
             let destination = if target == Target::Windows
-                && matches!(name.as_str(), "maiko.exe" | "maiko-launcher.exe")
-            {
-                "launcher.exe"
+                && matches!(
+                    name.as_str(),
+                    "launcher.exe" | "maiko.exe" | "maiko-launcher.exe"
+                ) {
+                "maiko-launcher.exe"
             } else {
                 name
             };
@@ -311,7 +314,7 @@ mod tests {
             assert_eq!(
                 package,
                 Files::from([
-                    ("launcher.exe".into(), b"launcher".to_vec()),
+                    ("maiko-launcher.exe".into(), b"launcher".to_vec()),
                     ("README.txt".into(), b"Instructions".to_vec()),
                     ("maiko.exe".into(), b"game".to_vec()),
                 ])

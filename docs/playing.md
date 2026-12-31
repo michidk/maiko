@@ -4,7 +4,7 @@ The reference behind the [README](../README.md): every option, the controller la
 
 ## Launcher settings
 
-Start `launcher.exe` on Windows or `./maiko` on Linux and macOS. Open **Game Options** to configure fullscreen, window size, renderer, textures and skipping movies, then click **Play Redguard**.
+Start `maiko-launcher.exe` on Windows or `./maiko` on Linux and macOS. Open **Game Options** to configure fullscreen, window size, renderer, textures and skipping movies, then click **Play Redguard**.
 
 For direct game-executable usage, see [Advanced use](#advanced-use). The command-line options there do not apply to the launcher.
 

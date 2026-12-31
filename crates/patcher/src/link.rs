@@ -104,8 +104,12 @@ pub fn files(kit: &Kit) -> Files {
         .collect()
 }
 
-/// LLD arguments (argument 0 selects its GNU driver) and the executable they write.
-pub fn command(target: Target) -> Result<(Vec<String>, String)> {
+/// The Windows version resource (issue #62). Kits before v1.1.8 lack it, so it is optional.
+const WINDOWS_VERSION: &str = "support/link/maiko-version.o";
+
+/// LLD arguments (argument 0 selects its GNU driver) and the executable they write, for the
+/// link inputs in `files` (see [`files`]).
+pub fn command(target: Target, files: &Files) -> Result<(Vec<String>, String)> {
     let output = target.executable().to_owned();
     let words = |values: &[&str]| {
         values
@@ -131,6 +135,9 @@ pub fn command(target: Target) -> Result<(Vec<String>, String)> {
                 "-Lsupport/link".into(),
             ]);
             args.extend(objects);
+            if files.contains_key(WINDOWS_VERSION) {
+                args.push(WINDOWS_VERSION.into());
+            }
             args.extend(words(&["--gc-sections", "--start-group"]));
             args.extend(WINDOWS_RUNTIME.iter().map(|name| support(name)));
             args.push("--end-group".into());
@@ -183,7 +190,7 @@ mod tests {
     #[test]
     fn commands_reference_only_required_inputs_and_engine_objects() {
         for target in [Target::Windows, Target::Linux] {
-            let (args, output) = command(target).unwrap();
+            let (args, output) = command(target, &Files::new()).unwrap();
             assert_eq!(output, target.executable());
             let required = required(target);
             for arg in &args {
@@ -196,5 +203,24 @@ mod tests {
                 assert!(args.contains(&object));
             }
         }
+    }
+
+    #[test]
+    fn windows_links_the_version_resource_only_when_the_kit_has_it() {
+        let has = |files: &Files| {
+            command(Target::Windows, files)
+                .unwrap()
+                .0
+                .contains(&WINDOWS_VERSION.to_owned())
+        };
+        assert!(!has(&Files::new()));
+        assert!(has(&Files::from([(WINDOWS_VERSION.into(), Vec::new())])));
+        let linux = Files::from([(WINDOWS_VERSION.into(), Vec::new())]);
+        assert!(
+            !command(Target::Linux, &linux)
+                .unwrap()
+                .0
+                .contains(&WINDOWS_VERSION.to_owned())
+        );
     }
 }

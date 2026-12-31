@@ -193,9 +193,11 @@ impl Builder {
     }
     /// LLD arguments, the executable they write and the kit files LLD reads.
     pub fn link(&self) -> Result<Array, JsValue> {
-        let (args, output) = crate::link::command(self.kit.manifest.target).map_err(error)?;
+        let inputs = crate::link::files(&self.kit);
+        let (args, output) =
+            crate::link::command(self.kit.manifest.target, &inputs).map_err(error)?;
         let command = command(args, output);
-        command.push(&to_js(crate::link::files(&self.kit))?);
+        command.push(&to_js(inputs)?);
         Ok(command)
     }
     pub fn executable(&self) -> String {
