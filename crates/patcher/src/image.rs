@@ -420,9 +420,14 @@ mod tests {
         let label = Regex::new(r"\bloc_([0-9A-F]{5,6})\b").unwrap();
         let mut missing = Vec::new();
         for (path, bytes) in crate::prepare::SOURCES {
-            let relabeled = ["metadata/", "native-metadata/", "llasm-metadata/"]
-                .iter()
-                .any(|prefix| path.starts_with(prefix));
+            let relabeled = [
+                "metadata/",
+                "native-metadata/",
+                "llasm-metadata/",
+                "shared-metadata/",
+            ]
+            .iter()
+            .any(|prefix| path.starts_with(prefix));
             // The version 5 fixes apply only to the build 1.0 image.
             if !relabeled || !path.ends_with(".sci") || path.ends_with("/v5_fixes.sci") {
                 continue;
@@ -436,8 +441,18 @@ mod tests {
                     }
                 }
             }
-            if path.ends_with("/instruction_replacements.sci") {
-                for entry in crate::prepare::parse_table(bytes).unwrap() {
+            if !path.ends_with("/instruction_replacements.sci") {
+                continue;
+            }
+            let tables = if path.starts_with("shared-metadata/") {
+                ["native", "llasm"]
+                    .map(|backend| crate::prepare::backend_table(bytes, backend).unwrap())
+                    .to_vec()
+            } else {
+                vec![text.to_owned()]
+            };
+            for table in &tables {
+                for entry in crate::prepare::parse_table(table.as_bytes()).unwrap() {
                     if !sites.contains_key(&(entry.address, entry.len)) {
                         missing.push(format!(
                             "{path}: loc_{:X},{} has no build 5.0 site hash",

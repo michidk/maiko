@@ -7,6 +7,7 @@ fn main() {
         ("metadata/image", "metadata"),
         ("metadata/native", "native-metadata"),
         ("metadata/llasm", "llasm-metadata"),
+        ("metadata/shared", "shared-metadata"),
         ("metadata/build5", "build5-metadata"),
         ("crates/runtime", "runtime"),
     ] {

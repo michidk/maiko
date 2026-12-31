@@ -160,7 +160,12 @@ pub fn translate(translator: &Path, output: &Path) -> Result<()> {
         include_str!("instruction_flags.sci"),
     )?;
     // Exercise both legal entry points of the real overlap expansion.
-    let replacement = include_str!("../../../../metadata/llasm/instruction_replacements.sci")
+    let table = maiko_patcher::prepare::backend_table(
+        include_bytes!("../../../../metadata/shared/instruction_replacements.sci"),
+        "llasm",
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
+    let replacement = table
         .lines()
         .find(|line| line.starts_with("loc_F70B6,"))
         .context("missing overlap expansion")?

@@ -1,47 +1,14 @@
 //! Checked offset-arena translation inputs and CPU-state service boundaries.
 use crate::{
     image::{Build, Image, Result, moved_aliases, rename_moved_aliases},
-    prepare::{Files, Options, SOURCES, prepare, replacements, text},
+    prepare::{Files, Options, SOURCES, prepare, replacements, shared_table, text},
 };
 use regex::Regex;
-use serde::Deserialize;
 use std::collections::BTreeSet;
-
-#[derive(Deserialize)]
-struct Check {
-    address: String,
-    length: usize,
-    sha256: String,
-}
-
-/// Address and length of every entry in a checked replacement table.
-fn sites(table: &str) -> Result<Vec<(u32, usize)>> {
-    table
-        .lines()
-        .map(|line| {
-            let mut fields = line.splitn(3, ',');
-            let address = fields
-                .next()
-                .and_then(|s| s.strip_prefix("loc_"))
-                .ok_or("Invalid LLasm replacement label")?;
-            let length = fields
-                .next()
-                .ok_or("Missing LLasm replacement length")?
-                .parse::<usize>()
-                .map_err(|_| "Invalid LLasm replacement length")?;
-            Ok((
-                u32::from_str_radix(address, 16).map_err(|_| "Invalid LLasm address")?,
-                length,
-            ))
-        })
-        .collect()
-}
 
 pub fn prepare_input(input: &[u8], options: Options) -> Result<Files> {
     let image = Image::load(input)?;
     let mut files = prepare(input, options)?;
-    let mut checks = None;
-    let mut v5_fixes = None;
     for &(path, bytes) in SOURCES {
         let Some(name) = path.strip_prefix("llasm-metadata/") else {
             continue;
@@ -56,11 +23,6 @@ pub fn prepare_input(input: &[u8], options: Options) -> Result<Files> {
                     .or_default()
                     .extend_from_slice(aliases.as_bytes())
             }
-            "instruction_replacements.sci" => {
-                files.insert(name.into(), replacements(bytes, &image)?.into_bytes());
-            }
-            "instruction_checks.json" => checks = Some(bytes),
-            "v5_fixes.sci" => v5_fixes = Some(bytes),
             _ if name.ends_with(".sci") => {
                 let table = std::str::from_utf8(bytes).map_err(|_| "Invalid LLasm table")?;
                 files.insert(name.into(), image.relabel(table)?.into_bytes());
@@ -68,58 +30,15 @@ pub fn prepare_input(input: &[u8], options: Options) -> Result<Files> {
             _ => {}
         }
     }
-    let checks: Vec<Check> = serde_json::from_slice(checks.ok_or("Missing LLasm byte checks")?)
-        .map_err(|e| e.to_string())?;
-    let table = sites(text(&files, "instruction_replacements.sci")?)?;
-    if checks.len() != table.len() {
-        return Err("LLasm replacement inventory changed".into());
-    }
-    for (check, &(address, length)) in checks.iter().zip(&table) {
-        let expected_address = u32::from_str_radix(check.address.trim_start_matches("0x"), 16)
-            .map_err(|_| "Invalid LLasm check address")?;
-        let checked = image
-            .check(expected_address, check.length, &check.sha256)
-            .map_err(|_| format!("LLasm replacement byte check failed at {address:#x}"))?;
-        if (checked, check.length) != (address, length) {
-            return Err(format!(
-                "LLasm replacement byte check failed at {address:#x}"
-            ));
-        }
-    }
-    // Every replacement on the register-based backend needs a corresponding
-    // CPU-state implementation, including sites whose replacement length differs.
-    let native = SOURCES
-        .iter()
-        .find(|(name, _)| *name == "native-metadata/instruction_replacements.sci")
-        .ok_or("Missing native replacement inventory")?
-        .1;
-    for line in replacements(native, &image)?.lines() {
-        let address = line
-            .split(',')
-            .next()
-            .and_then(|s| s.strip_prefix("loc_"))
-            .and_then(|s| u32::from_str_radix(s, 16).ok())
-            .ok_or("Invalid native replacement")?;
-        if !table.iter().any(|entry| entry.0 == address) {
-            return Err(format!("LLasm is missing native replacement {address:#x}"));
-        }
-    }
+    // The shared table replaces the native one that prepare() wrote, with the same sites.
+    let mut table = replacements(
+        shared_table("instruction_replacements.sci", "llasm")?.as_bytes(),
+        &image,
+    )?;
     if options.v5_fixes {
-        let llasm = replacements(v5_fixes.ok_or("Missing LLasm version 5 fixes")?, &image)?;
-        let native = SOURCES
-            .iter()
-            .find(|(name, _)| *name == "native-metadata/v5_fixes.sci")
-            .ok_or("Missing native version 5 fixes")?
-            .1;
-        // Both backends must change exactly the same original bytes.
-        if sites(&llasm)? != sites(&replacements(native, &image)?)? {
-            return Err("LLasm and native version 5 fixes differ".into());
-        }
-        files
-            .get_mut("instruction_replacements.sci")
-            .ok_or("Missing LLasm replacements")?
-            .extend_from_slice(llasm.as_bytes());
+        table += &replacements(shared_table("v5_fixes.sci", "llasm")?.as_bytes(), &image)?;
     }
+    files.insert("instruction_replacements.sci".into(), table.into_bytes());
     Ok(files)
 }
 
@@ -376,7 +295,8 @@ mod tests {
         let (flags, aliases) = (read("instruction_flags.sci"), read("global_aliases.sci"));
         let listed =
             |table: &str, label: &str| table.lines().any(|l| l.starts_with(&format!("{label},")));
-        for line in read("instruction_replacements.sci").lines() {
+        let table = crate::prepare::shared_table("instruction_replacements.sci", "llasm").unwrap();
+        for line in table.lines() {
             let Some(rest) = line.strip_suffix("|endp") else {
                 continue;
             };

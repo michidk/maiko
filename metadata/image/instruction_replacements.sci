@@ -1,7 +1,8 @@
 # Byte-level replacements applied to every build.
 #
-# Format and rules are the same as metadata/native/instruction_replacements.sci: the comment
-# block above an entry documents it, `# sha256:` pins the original bytes, and comments are
+# Documentation rules are those of metadata/shared/instruction_replacements.sci, but each entry
+# is one line, loc_ADDRESS,LENGTH,REPLACEMENT, for the native backend: the comment block above an
+# entry documents it, `# sha256:` pins the original bytes, and comments are
 # removed before the translator reads the file (crates/patcher/src/prepare.rs, parse_table).
 
 # == Watcom overlapping-instruction idiom

@@ -1,31 +1,22 @@
 use anyhow::{Context, Result, anyhow, ensure};
-use maiko_patcher::prepare::parse_table;
+use maiko_patcher::prepare::{backend_table, parse_table};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
 fn tables() -> Result<()> {
-    let mut fixes = None;
-    for name in [
-        "native/instruction_replacements",
-        "image/instruction_replacements",
-        "llasm/instruction_replacements",
-        "native/v5_fixes",
-        "llasm/v5_fixes",
-    ] {
-        let path = format!("metadata/{name}.sci");
+    let image = "metadata/image/instruction_replacements.sci";
+    let bytes = fs::read(image)?;
+    let entries = parse_table(&bytes).map_err(|e| anyhow!(e)).context(image)?;
+    println!("{image}: {} entries", entries.len());
+    for name in ["instruction_replacements", "v5_fixes"] {
+        let path = format!("metadata/shared/{name}.sci");
         let bytes = fs::read(&path)?;
-        let entries = parse_table(&bytes)
-            .map_err(|e| anyhow!(e))
-            .with_context(|| path.clone())?;
-        println!("{path}: {} entries", entries.len());
-        if name.ends_with("v5_fixes") {
-            let sites: Vec<_> = entries
-                .iter()
-                .map(|e| (e.address, e.len, e.digest.to_owned()))
-                .collect();
-            if let Some(previous) = fixes.replace(sites.clone()) {
-                ensure!(previous == sites, "v5 fix sites differ between backends");
-            }
+        for backend in ["native", "llasm"] {
+            let table = backend_table(&bytes, backend)
+                .and_then(|table| parse_table(table.as_bytes()).map(|e| e.len()))
+                .map_err(|e| anyhow!(e))
+                .with_context(|| format!("{path} ({backend})"))?;
+            println!("{path} ({backend}): {table} entries");
         }
     }
     let good = format!(
@@ -46,6 +37,26 @@ fn tables() -> Result<()> {
         ensure!(
             parse_table(bad.as_bytes()).is_err(),
             "accepted malformed patch table"
+        );
+    }
+    let shared = format!(
+        "# sha256: {}\nloc_1,2\nnative: RET\nllasm: tcall loc_3|endp\n",
+        "0".repeat(64)
+    );
+    ensure!(
+        backend_table(shared.as_bytes(), "native").map_err(|e| anyhow!(e))?
+            == format!("# sha256: {}\nloc_1,2,RET\n", "0".repeat(64)),
+        "shared table split mismatch"
+    );
+    for bad in [
+        shared.replace("llasm: tcall loc_3|endp\n", ""),
+        shared.replace("native: RET\nllasm: tcall loc_3|endp\n", ""),
+        shared.replace("loc_1,2\n", "loc_1,2,RET\n"),
+        shared.replace("llasm:", "native:"),
+    ] {
+        ensure!(
+            backend_table(bad.as_bytes(), "native").is_err(),
+            "accepted malformed shared table"
         );
     }
     Ok(())
@@ -103,18 +114,19 @@ pub fn run(args: &[String]) -> Result<()> {
 }
 #[cfg(test)]
 mod tests {
+    use maiko_patcher::prepare::{backend_table, parse_table};
+
     #[test]
     fn tables_and_guards() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for name in ["native", "image", "llasm"] {
-            let table =
-                std::fs::read(root.join(format!("metadata/{name}/instruction_replacements.sci")))
-                    .unwrap();
-            assert!(
-                !maiko_patcher::prepare::parse_table(&table)
-                    .unwrap()
-                    .is_empty()
-            );
+        let image =
+            std::fs::read(root.join("metadata/image/instruction_replacements.sci")).unwrap();
+        assert!(!parse_table(&image).unwrap().is_empty());
+        let shared =
+            std::fs::read(root.join("metadata/shared/instruction_replacements.sci")).unwrap();
+        for backend in ["native", "llasm"] {
+            let table = backend_table(&shared, backend).unwrap();
+            assert!(!parse_table(table.as_bytes()).unwrap().is_empty());
         }
     }
 }
