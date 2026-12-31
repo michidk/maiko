@@ -61,6 +61,15 @@
       "groupSlug": "graphics",
       "separateMajorMinor": false
     },
+    // The launcher and game share one wgpu device between egui-wgpu and rustyglide, so all three
+    // must use the same wgpu major. egui-wgpu 0.38.1 is still on wgpu 30, while rustyglide 0.8
+    // supports only wgpu 31 (PR #56 failed to build). Remove this rule once an egui-wgpu release
+    // supports wgpu 31.
+    {
+      "description": "Hold wgpu at 30 and rustyglide at 0.7 until egui-wgpu supports wgpu 31",
+      "matchPackageNames": ["wgpu", "rustyglide"],
+      "allowedVersions": "/^(30\\.|0\\.7\\.)/"
+    },
     {
       "matchPackageNames": ["cpal", "rodio"],
       "groupName": "Audio",
