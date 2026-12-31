@@ -15,6 +15,19 @@ pub fn exit_cleanly(code: i32) -> ! {
         libc::exit(code)
     }
 }
+/// Ends the game after the player closed its window (issue #61). Unlike the original's Quit,
+/// the renderer and the audio threads are still running, so on Windows the process ends without
+/// exit handlers: driver and runtime teardown under live threads must not turn a requested close
+/// into a crash exit code. The log is written unbuffered, and the game has no pending writes.
+pub fn exit_on_window_close() -> ! {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        crate::logging::exit("window-close", 0);
+        TerminateProcess(GetCurrentProcess(), 0);
+    }
+    exit_cleanly(0)
+}
 pub fn rg_host_exit(code: u32) {
     crate::logging::exit("host-termination", code as i32);
     os::exit(code);

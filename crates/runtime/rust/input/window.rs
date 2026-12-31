@@ -195,6 +195,11 @@ impl Input {
     }
 
     pub(super) fn pump(&mut self) -> bool {
+        // After a close the window may already be destroyed, and winit panics when asked for
+        // its size (issue #61). The caller exits cleanly on the next service call.
+        if self.state.closed {
+            return false;
+        }
         if !self.controllers_initialized && self.window.is_some() {
             // Controller failure must not prevent keyboard-only play or retry each frame.
             self.controllers_initialized = true;
@@ -217,6 +222,17 @@ impl Input {
         }
         #[cfg(target_arch = "wasm32")]
         let pending = page::QUEUE.with(|queue| std::mem::take(&mut *queue.borrow_mut()));
+        if let Some(event) = pending
+            .events
+            .iter()
+            .find(|event| matches!(event, WindowEvent::CloseRequested | WindowEvent::Destroyed))
+        {
+            rg_log!("event=input-exit-request source={event:?}");
+            self.state.closed = true;
+        }
+        if self.state.closed {
+            return false;
+        }
         let scale = self.window.as_ref().map_or(1.0, |w| w.scale_factor());
         if let Some(size) = self.window.as_ref().map(|w| w.inner_size())
             && !overlay::is_open()
@@ -237,10 +253,6 @@ impl Input {
                 }
             }
             match event {
-                WindowEvent::CloseRequested | WindowEvent::Destroyed => {
-                    rg_log!("event=input-exit-request source={event:?}");
-                    self.state.closed = true;
-                }
                 WindowEvent::Focused(focused) => self.focus(focused),
                 WindowEvent::KeyboardInput {
                     event,

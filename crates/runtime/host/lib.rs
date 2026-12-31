@@ -89,7 +89,7 @@ fn close_requested() {
     if rg_input_pump() == 0 {
         rg_log!("event=exit-request reason=window-close");
         rg_clock_stop();
-        maiko_runtime::host::exit_cleanly(0);
+        maiko_runtime::host::exit_on_window_close();
     }
 }
 /// `MAIKO_TRACE=1`: the probes' detailed periodic state and frame-timing records.
