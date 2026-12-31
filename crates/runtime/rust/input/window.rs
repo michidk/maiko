@@ -64,7 +64,7 @@ impl Input {
                 let (w, h) = size.unwrap_or((width, height));
                 let attributes = Window::default_attributes()
                     .with_title(concat!(
-                        "The Elder Scrolls Adventures: Redguard (Maiko v",
+                        "TESA: Redguard (Maiko v",
                         env!("CARGO_PKG_VERSION"),
                         ")"
                     ))

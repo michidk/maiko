@@ -2,11 +2,17 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+/* The game window's title is "TESA: Redguard (Maiko vX.Y.Z)". */
+static BOOL CALLBACK find_game(HWND h,LPARAM found) {
+    char title[64]; const char prefix[]="TESA: Redguard (Maiko v";
+    if(GetWindowTextA(h,title,sizeof title) && !strncmp(title,prefix,sizeof prefix-1)) { *(HWND*)found=h; return FALSE; }
+    return TRUE;
+}
 int main(int argc,char **argv) {
     if(argc!=2 && argc!=3) return 1;
     unsigned hold=argc==3 ? (unsigned)strtoul(argv[2],NULL,10) : 150;
     if(hold>5000) return 1;
-    HWND w=FindWindowA(NULL,"Maiko"); if(!w) return 2;
+    HWND w=NULL; EnumWindows(find_game,(LPARAM)&w); if(!w) return 2;
     if(!strcmp(argv[1],"close")) return PostMessageA(w,WM_CLOSE,0,0) ? 0 : 3;
     unsigned scan=0,key=0;
     if(!strcmp(argv[1],"up")){scan=0x48;key=VK_UP;}

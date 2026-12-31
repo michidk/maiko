@@ -21,7 +21,7 @@ struct Shell {
 impl Shell {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
         let mut attributes = Window::default_attributes()
-            .with_title("Maiko")
+            .with_title(concat!("Maiko Launcher (v", env!("CARGO_PKG_VERSION"), ")"))
             .with_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))
             .with_min_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))
             .with_max_inner_size(winit::dpi::LogicalSize::new(WIDTH, HEIGHT))

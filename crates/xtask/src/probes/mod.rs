@@ -136,7 +136,13 @@ impl Game {
         while Instant::now() < end {
             self.alive()?;
             let result = Command::new("timeout")
-                .args(["5", "xdotool", "search", "--name", "^Maiko$"])
+                .args([
+                    "5",
+                    "xdotool",
+                    "search",
+                    "--name",
+                    "^TESA: Redguard \\(Maiko v",
+                ])
                 .output()?;
             if result.status.success()
                 && let Some(id) = std::str::from_utf8(&result.stdout)?.lines().next()
